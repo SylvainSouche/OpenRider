@@ -533,9 +533,27 @@
     "status": "confirmed",
     "type": "req"
   },
+  "comparison-group-ladder": {
+    "active": true,
+    "id": "0f87-6b0b-0f53-4435",
+    "status": "confirmed",
+    "type": "req"
+  },
+  "comparison-groups": {
+    "active": true,
+    "id": "0f87-6b0b-08cc-335a",
+    "status": "confirmed",
+    "type": "req"
+  },
   "comparison-hover": {
     "active": true,
     "id": "0f87-6ace-37d9-2162",
+    "status": "confirmed",
+    "type": "req"
+  },
+  "comparison-whole-outings": {
+    "active": true,
+    "id": "0f87-6b0b-08cc-2100",
     "status": "confirmed",
     "type": "req"
   },
@@ -704,6 +722,18 @@
   "dec-coding-rules-precise": {
     "active": true,
     "id": "0f87-6acd-d164-2725",
+    "status": "recorded",
+    "type": "dec"
+  },
+  "dec-comparison-group-ladder": {
+    "active": true,
+    "id": "0f87-6b0b-0f53-87d0",
+    "status": "recorded",
+    "type": "dec"
+  },
+  "dec-comparison-whole-and-groups": {
+    "active": true,
+    "id": "0f87-6b0b-08cc-b91b",
     "status": "recorded",
     "type": "dec"
   },
@@ -1865,10 +1895,22 @@
     "status": "verified",
     "type": "impl"
   },
+  "impl-comparison-groups": {
+    "active": true,
+    "id": "0f87-6b0b-08cc-11d4",
+    "status": "asserted",
+    "type": "impl"
+  },
   "impl-comparison-hover": {
     "active": true,
     "id": "0f87-6ace-37d9-900e",
     "status": "verified",
+    "type": "impl"
+  },
+  "impl-comparison-whole-outings": {
+    "active": true,
+    "id": "0f87-6b0b-08cc-275f",
+    "status": "asserted",
     "type": "impl"
   },
   "impl-compat-header": {

@@ -44,22 +44,35 @@ struct SegmentMethod {
     std::vector<double> values;                  ///< one per declared parameter
 };
 
-/// One passage of an outing along the compared segment.
+/// One passage of an outing along the compared segment, or the whole
+/// outing when the comparison covers whole outings.
 struct ComparedRun {
     size_t outing = 0;             ///< index into AppModel::outings
     int pass = 1;                  ///< 1, 2... when the outing travels the segment several times
     bool forward = true;           ///< travelled in the segment's direction
-    std::vector<or_point> points;  ///< its points along the segment; time and distance from the entry
-    std::vector<double> along_m;   ///< position along the segment of each point
-    double duration_s = 0.0;       ///< time from entry to exit
+    std::vector<or_point> points;  ///< its points along the segment, time and distance from the entry; or the whole outing's
+    std::vector<double> along_m;   ///< per point, its place on the distance axis: along the segment, or from the outing's start
+    double duration_s = 0.0;       ///< time from entry to exit, or the outing's duration
+};
+
+/// Outings through the compared segment that share the same segments of
+/// the network, the compared one among them.
+struct ComparisonGroup {
+    std::vector<int> segments;           ///< the segments every member follows, ascending ids
+    double length_m = 0.0;               ///< their total length
+    std::vector<std::string> route_ids;  ///< its outings, ascending ids
 };
 
 /// The segment being compared, and every passage of the outings along it.
 struct SegmentComparison {
     bool open = false;               ///< the comparison panel is shown
     unsigned generation = 0;         ///< changes with every comparison opened
+    unsigned runs_version = 0;       ///< changes whenever `runs` is rebuilt
+    bool whole = false;              ///< runs cover the whole outings, not their passages along the segment
     std::string sport;               ///< activity group of the segment
     openrider::sdk::NetworkSegment segment;    ///< a copy: networks are rebuilt
+    std::vector<openrider::sdk::NetworkRoute> routes;  ///< the routes of the segment's outings, copied likewise
+    std::vector<ComparisonGroup> groups;  ///< most shared segments first; the last holds every outing
     std::vector<ComparedRun> runs;   ///< newest outing first
 };
 

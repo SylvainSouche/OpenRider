@@ -518,7 +518,7 @@ void MapViewController::FitComparison(const AppModel &model)
                   view_model_.height);
         KeepInExtent(view_model_.comparison);
     }
-    view_model_.fitted_comparison = model.comparison.generation;
+    view_model_.fitted_comparison = model.comparison.runs_version;
 }
 
 void MapViewController::FitOverview(const AppModel &model)
@@ -585,7 +585,7 @@ void MapViewController::Tick(const AppModel &model, Intents &out)
         return;
     if (view_model_.mode == MapMode::Outing && model.points_id != view_model_.fitted_outing && !model.points.empty())
         FitOuting(model);
-    if (view_model_.mode == MapMode::Comparison && model.comparison.generation != view_model_.fitted_comparison)
+    if (view_model_.mode == MapMode::Comparison && model.comparison.runs_version != view_model_.fitted_comparison)
         FitComparison(model);
     if (view_model_.mode == MapMode::Overview && !view_model_.overview.fitted && !model.tracks_loading &&
         !model.tracks.empty())

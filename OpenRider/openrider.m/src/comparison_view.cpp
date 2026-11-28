@@ -1,6 +1,8 @@
-// Segment comparison panel: the passages along a segment, newest first,
-// with a check box each, beside the map; below, stacked graphs with one
-// curve per shown passage, in the passage's colour.
+// Segment comparison panel: the passages along a segment (or the outings
+// through it, whole), newest first, with a check box each, beside the map;
+// a group of those outings sharing the same segments chosen above; below,
+// stacked graphs with one curve per shown passage, in the passage's
+// colour.
 
 #include "views.h"
 
@@ -37,9 +39,10 @@ std::string PassageLabel(const app::AppModel &model, const app::ComparedRun &run
     return label;
 }
 
-// One line per passage: its colour, a check box, the date, the time it
-// took; a second passage of the same outing says so, and a passage against
-// the segment's direction is marked with an arrow.
+// One line per passage of the selected group's outings: its colour, a
+// check box, the date, the time it took; a second passage of the same
+// outing says so, and a passage against the segment's direction is marked
+// with an arrow.
 void DrawPassageList(const app::AppModel &model, const app::ComparisonViewModel &view_model, app::Intents &out)
 {
     if (ImGui::SmallButton("All"))
@@ -49,6 +52,8 @@ void DrawPassageList(const app::AppModel &model, const app::ComparisonViewModel 
         out.Push(app::IntentKind::ShowAllComparedRuns, 0);
     ImGui::Separator();
     for (size_t r = 0; r < model.comparison.runs.size(); ++r) {
+        if (r >= view_model.listed.size() || !view_model.listed[r])
+            continue;
         const app::ComparedRun &run = model.comparison.runs[r];
         const core::Outing &outing = model.outings[run.outing];
         ImGui::PushID(static_cast<int>(r));
@@ -71,7 +76,8 @@ void DrawPassageList(const app::AppModel &model, const app::ComparisonViewModel 
 // Stacked graphs sharing the x axis: per graph, one curve (or stairs) per
 // shown passage. On the distance axis a passage is placed by its position
 // along the segment, so passages in both directions line up on the ground;
-// on the time axis it starts at its entry into the segment. Over a graph,
+// on the time axis it starts at its entry into the segment. Whole outings
+// are placed by their distance and time from the start. Over a graph,
 // a cursor line and a tooltip with every shown passage's value there; the
 // position is reported so that the map marks each passage there.
 void DrawComparisonGraphs(const app::AppModel &model, const app::ComparisonViewModel &view_model, float height,
@@ -82,7 +88,8 @@ void DrawComparisonGraphs(const app::AppModel &model, const app::ComparisonViewM
                                ImPlotSubplotFlags_LinkAllX | ImPlotSubplotFlags_NoTitle))
         return;
     const bool distance = view_model.xaxis == openrider::sdk::XAxis::Distance;
-    const char *xlabel = distance ? "along the segment (km)" : "time from entry (min)";
+    const char *xlabel = model.comparison.whole ? (distance ? "distance from the start (km)" : "time from the start (min)")
+                                                : (distance ? "along the segment (km)" : "time from entry (min)");
     bool any_hover = false;
     for (int g = 0; g < rows; ++g) {
         const openrider::sdk::SeriesSpec &spec = view_model.graphs[static_cast<size_t>(g)];
@@ -150,6 +157,44 @@ void DrawComparisonGraphs(const app::AppModel &model, const app::ComparisonViewM
         out.Push(app::IntentKind::ComparisonHoverEnd);
 }
 
+// "14 shared segments (6.2 km) - 4 outings", " (all)" for the last group.
+std::string GroupLabel(const app::SegmentComparison &comparison, size_t index)
+{
+    const app::ComparisonGroup &group = comparison.groups[index];
+    char text[96];
+    std::snprintf(text, sizeof text, "%zu shared segment%s (%.1f km) - %zu outing%s%s", group.segments.size(),
+                  group.segments.size() == 1 ? "" : "s", group.length_m / 1000.0, group.route_ids.size(),
+                  group.route_ids.size() == 1 ? "" : "s", index + 1 == comparison.groups.size() ? " (all)" : "");
+    return text;
+}
+
+// The check box comparing whole outings, and the combo choosing the group
+// of outings compared.
+// @impl 0f87-6b0b-08cc-275f
+// @impl 0f87-6b0b-08cc-11d4
+void DrawComparisonChoices(const app::AppModel &model, const app::ComparisonViewModel &view_model, app::Intents &out)
+{
+    const app::SegmentComparison &comparison = model.comparison;
+    bool whole = comparison.whole;
+    if (ImGui::Checkbox("Whole outings", &whole))
+        out.Push(app::IntentKind::SetComparisonWhole, whole ? 1 : 0);
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("Compare the outings over their whole duration, not only along the segment");
+    if (comparison.groups.empty())
+        return;
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(std::min(340.0f, ImGui::GetContentRegionAvail().x));
+    const size_t selected = std::min(view_model.group, comparison.groups.size() - 1);
+    if (ImGui::BeginCombo("Group", GroupLabel(comparison, selected).c_str())) {
+        for (size_t g = 0; g < comparison.groups.size(); ++g)
+            if (ImGui::Selectable(GroupLabel(comparison, g).c_str(), g == selected))
+                out.Push(app::IntentKind::SelectComparisonGroup, static_cast<int>(g));
+        ImGui::EndCombo();
+    }
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("Outings through the segment that share the same segments of the network");
+}
+
 } // namespace
 
 // @impl 0f87-6ace-35a8-5c96
@@ -159,8 +204,10 @@ void DrawComparisonView(const app::AppModel &model, const ViewModels &view_model
     if (ImGui::SmallButton("< Back"))
         out.Push(app::IntentKind::CloseSegmentComparison);
     ImGui::SameLine();
-    ImGui::Text("Segment (%s)  -  %.2f km  -  %zu passages", comparison.sport.c_str(), comparison.segment.length_m / 1000.0,
-                comparison.runs.size());
+    ImGui::Text("Segment (%s)  -  %.2f km  -  %zu %s", comparison.sport.c_str(), comparison.segment.length_m / 1000.0,
+                comparison.runs.size(), comparison.whole ? "outings" : "passages");
+    ImGui::SameLine();
+    DrawComparisonChoices(model, view_models.comparison, out);
 
     // First row: the passages, and the map.
     const ImVec2 avail = ImGui::GetContentRegionAvail();
