@@ -33,6 +33,7 @@ Owner OwnerOf(IntentKind kind)
     case IntentKind::GraphHoverEnd:
     case IntentKind::SetStatsComputed:
         return Owner::Outing;
+    case IntentKind::SelectComparisonGroup:
     case IntentKind::ToggleComparedRun:
     case IntentKind::ShowAllComparedRuns:
     case IntentKind::SetComparisonXAxis:
@@ -66,7 +67,7 @@ void Dispatch(Controllers &controllers, Intents &intents)
             case Owner::List: controllers.list.Handle(intent); break;
             case Owner::Map: controllers.map.Handle(intent, controllers.model, intents); break;
             case Owner::Outing: controllers.outing.Handle(intent, controllers.model); break;
-            case Owner::Comparison: controllers.comparison.Handle(intent); break;
+            case Owner::Comparison: controllers.comparison.Handle(intent, controllers.model); break;
             }
         }
     }

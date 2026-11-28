@@ -4,6 +4,7 @@
 #include "app/graphs.h"
 
 #include <cmath>
+#include <cstdio>
 
 namespace {
 
@@ -98,10 +99,60 @@ ATF_TEST_CASE_BODY(hover_finds_the_point)
     ATF_REQUIRE_EQ(c.ViewModel().hover_end_index, -1);
 }
 
+// The comparison's group: the last (every outing) when it opens; choosing
+// another lists and shows only its outings' runs, and keeps them shown
+// when the runs are rebuilt; runs outside it cannot be shown.
+ATF_TEST_CASE_WITHOUT_HEAD(comparison_groups);
+ATF_TEST_CASE_BODY(comparison_groups)
+{
+    app::AppModel m;
+    for (const char *id : {"a", "b", "c"}) {
+        core::Outing outing;
+        std::snprintf(outing.raw.id, sizeof outing.raw.id, "%s", id);
+        m.outings.push_back(outing);
+    }
+    m.comparison.open = true;
+    m.comparison.generation = 1;
+    m.comparison.runs_version = 1;
+    for (size_t o = 0; o < 3; ++o) {
+        app::ComparedRun run;
+        run.outing = o;
+        m.comparison.runs.push_back(run);
+    }
+    m.comparison.groups = {{{0, 1}, 200.0, {"a", "b"}}, {{0}, 100.0, {"a", "b", "c"}}};
+    app::ComparisonViewController c;
+    c.Tick(m);
+    ATF_REQUIRE_EQ(c.ViewModel().group, 1u);
+    ATF_REQUIRE(c.ViewModel().listed == (std::vector<bool>{true, true, true}));
+    ATF_REQUIRE(c.ViewModel().shown == (std::vector<bool>{true, true, true}));
+
+    c.Handle(Intent(app::IntentKind::SelectComparisonGroup, 0), m);
+    ATF_REQUIRE_EQ(c.ViewModel().group, 0u);
+    ATF_REQUIRE(c.ViewModel().listed == (std::vector<bool>{true, true, false}));
+    ATF_REQUIRE(c.ViewModel().shown == (std::vector<bool>{true, true, false}));
+    c.Handle(Intent(app::IntentKind::ToggleComparedRun, 2), m);
+    c.Handle(Intent(app::IntentKind::ShowAllComparedRuns, 1), m);
+    ATF_REQUIRE(c.ViewModel().shown == (std::vector<bool>{true, true, false}));
+    c.Handle(Intent(app::IntentKind::SelectComparisonGroup, 5), m);  // no such group
+    ATF_REQUIRE_EQ(c.ViewModel().group, 0u);
+
+    // Runs rebuilt (whole outings): same group.
+    ++m.comparison.runs_version;
+    c.Tick(m);
+    ATF_REQUIRE_EQ(c.ViewModel().group, 0u);
+    ATF_REQUIRE(c.ViewModel().shown == (std::vector<bool>{true, true, false}));
+    // Another comparison: every outing again.
+    ++m.comparison.generation;
+    ++m.comparison.runs_version;
+    c.Tick(m);
+    ATF_REQUIRE_EQ(c.ViewModel().group, 1u);
+}
+
 ATF_INIT_TEST_CASES(tcs)
 {
     ATF_ADD_TEST_CASE(tcs, main_layout);
     ATF_ADD_TEST_CASE(tcs, list_sorting);
     ATF_ADD_TEST_CASE(tcs, graph_stack_keeps_one);
     ATF_ADD_TEST_CASE(tcs, hover_finds_the_point);
+    ATF_ADD_TEST_CASE(tcs, comparison_groups);
 }
