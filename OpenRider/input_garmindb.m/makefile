@@ -3,6 +3,6 @@
 # dependency beyond the system's.
 LIB=openrider_input_garmindb
 PLUGIN_KIND=input
-LIBS=sqlite3 cjson
+LIBS=openrider_provider openrider_sdk sqlite3 cjson
 TESTS_CXX=garmindb_test
 .include "mk.lib.mk"

@@ -264,7 +264,12 @@ struct Library {
                 void *handle = vtable->open((std::string("{\"dir\":\"") + SCALE_DIR + "\"}").c_str(), error, sizeof error);
                 if (!handle)
                     ATF_FAIL(std::string("gpx plugin: ") + error);
-                inputs.Add({vtable, handle, "gpx", "gpx", false, SCALE_DIR});
+                core::InputSet::Source source;
+                source.vtable = vtable;
+                source.handle = handle;
+                source.name = source.types = "gpx";
+                source.import_dir = SCALE_DIR;
+                inputs.Add(source);
             }
         if (inputs.Empty())
             ATF_FAIL("no gpx plugin in " PLUGINS_DIR);

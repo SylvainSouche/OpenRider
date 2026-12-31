@@ -29,8 +29,10 @@ public:
     /// resolved with the model's catalog, each source with its own table.
     void Start();
 
-    /// Reads the types the user settled for outings from `path` (and saves
-    /// them there); they override the sources' types.
+    /// Reads the types the user settled for outings from `path`; they
+    /// override the sources' types. A source keeping edits takes over those
+    /// of its outings as they are scanned; the file then only serves the
+    /// sources keeping none.
     void SetTypesFile(const std::string &path);
 
     /// ReloadOverview: the overview tracks loaded again, with the filters
@@ -48,6 +50,10 @@ private:
     /// (Re)starts loading every outing's overview track.
     void LoadOverview();
 
+    /// Has the type of `outing`, settled by the user, remembered: by its
+    /// source if it keeps edits, else in the types file. Reports a failure.
+    void RememberType(core::Outing &outing);
+
     /// Takes the next file of the import queue: copies it, reads it back
     /// and makes it the outing asked about; refused files are reported.
     /// The overview is reloaded once the queue is done.
@@ -55,7 +61,7 @@ private:
 
     AppModel &model_;                ///< the model this domain changes
     InputSource &input_;             ///< where outings come from
-    core::OutingTypes types_;        ///< types settled by the user
+    core::OutingTypes types_;        ///< types settled by the user, in the types file
     std::set<std::string> hidden_ids_;  ///< outings already left out as duplicates
     std::string import_copy_;        ///< the copy of the file being imported
     bool imported_ = false;          ///< files kept since the overview was loaded

@@ -16,7 +16,7 @@ void LibraryDomain::Start()
 {
     if (!input_.Ready())
         return;
-    library_.StartScan(&input_.Set(), &model_.types);
+    library_.StartScan(&input_.Set(), &model_.types, &input_.Index());
     model_.scanning = true;
     core::LogLine("scanning %s", model_.input_name.c_str());
 }
@@ -47,11 +47,8 @@ void LibraryDomain::Handle(const Intent &intent, Intents &)
             core::Outing &outing = model_.outings[static_cast<size_t>(intent.i)];
             outing.type = core::TypeOfKey(intent.text);
             ++model_.outings_version;  // groups by sport change
-            if (outing.confirmed) {    // a settled outing changed: remembered at once
-                types_.Set(outing.raw.id, outing.type);
-                if (const openrider::sdk::Status saved = types_.Save(); !saved.Ok())
-                    ReportError(model_, "Outing types: " + saved.error);
-            }
+            if (outing.confirmed)      // a settled outing changed: remembered at once
+                RememberType(outing);
         }
         break;
     case IntentKind::ConfirmOutingTypes: {
@@ -60,14 +57,12 @@ void LibraryDomain::Handle(const Intent &intent, Intents &)
             core::Outing &outing = model_.outings[i];
             if (!outing.confirmed && static_cast<int>(i) != model_.importing) {  // the import is asked apart
                 outing.confirmed = true;
-                types_.Set(outing.raw.id, outing.type);
+                RememberType(outing);
                 ++settled;
             }
         }
         if (settled > 0) {
             ++model_.outings_version;
-            if (const openrider::sdk::Status saved = types_.Save(); !saved.Ok())
-                ReportError(model_, "Outing types: " + saved.error);
             core::LogLine("%zu outing types confirmed", settled);
         }
         break;
@@ -80,9 +75,7 @@ void LibraryDomain::Handle(const Intent &intent, Intents &)
         if (model_.importing >= 0 && model_.importing < static_cast<int>(model_.outings.size())) {
             core::Outing &outing = model_.outings[static_cast<size_t>(model_.importing)];
             outing.confirmed = true;
-            types_.Set(outing.raw.id, outing.type);
-            if (const openrider::sdk::Status saved = types_.Save(); !saved.Ok())
-                ReportError(model_, "Outing types: " + saved.error);
+            RememberType(outing);
             core::LogLine("imported %s as %s (%s)", model_.importing_file.c_str(), outing.raw.id, outing.type.Key().c_str());
             imported_ = true;
             ++model_.outings_version;
@@ -93,6 +86,11 @@ void LibraryDomain::Handle(const Intent &intent, Intents &)
     case IntentKind::ImportCancel:
         if (model_.importing >= 0 && model_.importing < static_cast<int>(model_.outings.size())) {
             std::remove(import_copy_.c_str());
+            const core::Outing &dropped = model_.outings[static_cast<size_t>(model_.importing)];
+            const openrider::sdk::Status forgotten = input_.Index().Forget(
+                input_.Set().Sources()[dropped.source], input_.Set().NativeId(dropped.raw.id));
+            if (!forgotten.Ok())
+                ReportError(model_, "Library: " + forgotten.error);
             model_.outings.erase(model_.outings.begin() + model_.importing);
             if (model_.selected >= model_.importing)
                 model_.selected = model_.selected == model_.importing ? -1 : model_.selected - 1;
@@ -105,6 +103,25 @@ void LibraryDomain::Handle(const Intent &intent, Intents &)
     default:
         break;
     }
+}
+
+void LibraryDomain::RememberType(core::Outing &outing)
+{
+    const core::InputSet &inputs = input_.Set();
+    if (inputs.CanEdit(outing.source)) {
+        openrider::sdk::Status kept = inputs.SetEdit(outing.raw.id, OR_ATTRIBUTE_TYPE, outing.type.Key().c_str());
+        if (kept.Ok()) {
+            outing.type_edited = true;
+            kept = input_.Index().SetType(inputs.Sources()[outing.source], inputs.NativeId(outing.raw.id), outing.type);
+            if (!kept.Ok())
+                ReportError(model_, "Library: " + kept.error);
+            return;
+        }
+        ReportError(model_, "Outing types: " + kept.error);  // then the file, rather than lose it
+    }
+    types_.Set(outing.raw.id, outing.type);
+    if (const openrider::sdk::Status saved = types_.Save(); !saved.Ok())
+        ReportError(model_, "Outing types: " + saved.error);
 }
 
 void LibraryDomain::NextImport()
@@ -134,7 +151,7 @@ void LibraryDomain::NextImport()
         std::vector<or_outing> others;
         for (const core::Outing &outing : model_.outings) {
             known.insert(outing.raw.id);
-            if (outing.source != target)
+            if (outing.source != target && inputs.Sources()[outing.source].person == inputs.Sources()[target].person)
                 others.push_back(outing.raw);
         }
         const core::SourceScan scan = core::ScanSource(inputs, model_.types, target, others);
@@ -144,15 +161,18 @@ void LibraryDomain::NextImport()
                 fresh = &outing;
         const std::string name = std::filesystem::path(file).filename().string();
         if (!fresh) {
-            const bool duplicate = std::any_of(scan.hidden_ids.begin(), scan.hidden_ids.end(),
-                                               [&](const std::string &id) { return !hidden_ids_.count(id); });
+            const bool duplicate = std::any_of(scan.duplicates.begin(), scan.duplicates.end(), [&](const core::DuplicateOuting &d) {
+                return !hidden_ids_.count(d.outing.raw.id);
+            });
             std::remove(copy.c_str());
             ReportError(model_, name + (duplicate ? ": this outing is already in the library, not imported"
                                                   : ": no track in this file, not imported"));
             continue;
         }
         core::Outing outing = *fresh;
-        if (types_.Find(outing.raw.id, outing.type))
+        if (const openrider::sdk::Status stored = input_.Index().Replace(inputs, target, scan); !stored.Ok())
+            ReportError(model_, "Library: " + stored.error);
+        if (!outing.type_edited && types_.Find(outing.raw.id, outing.type))
             outing.confirmed = true;
         model_.outings.push_back(outing);
         ++model_.outings_version;
@@ -182,11 +202,15 @@ void LibraryDomain::Tick(Intents &)
     const size_t known = model_.outings.size();
     const std::string scan_error = library_.Take(model_.outings);
     if (model_.outings.size() != known) {
-        // The types the user settled before override the sources'.
+        // The types the user settled override the sources'. Those the file
+        // still holds alone go to the sources that keep edits.
         for (size_t i = known; i < model_.outings.size(); ++i) {
             core::Outing &outing = model_.outings[i];
-            if (types_.Find(outing.raw.id, outing.type))
+            if (!outing.type_edited && types_.Find(outing.raw.id, outing.type)) {
                 outing.confirmed = true;
+                if (input_.Set().CanEdit(outing.source))
+                    RememberType(outing);
+            }
         }
         ++model_.outings_version;
     }

@@ -30,7 +30,7 @@ ATF_TEST_CASE_WITHOUT_HEAD(descriptor);
 ATF_TEST_CASE_BODY(descriptor)
 {
     ATF_REQUIRE_EQ(openrider_plugin()->kind, static_cast<uint32_t>(OR_PLUGIN_TILES));
-    ATF_REQUIRE_EQ(openrider_plugin()->api_minor, 1u);
+    ATF_REQUIRE_EQ(openrider_plugin()->api_minor, OR_PLUGIN_API_MINOR);
     ATF_REQUIRE_EQ(std::string(Vt()->protocol), "wmts");
     ATF_REQUIRE(Vt()->struct_size == sizeof(or_tiles_vtable));
 }

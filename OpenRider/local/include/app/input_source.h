@@ -3,6 +3,7 @@
 #pragma once
 
 #include "core/input_set.h"
+#include "core/outing_index.h"
 
 #include <openrider/input.h>
 #include <openrider/sdk/result.h>
@@ -30,6 +31,9 @@ public:
     /// The sources, read-only.
     const core::InputSet &Set() const { return set_; }
 
+    /// The combined table of the sources' outings.
+    core::OutingIndex &Index() { return index_; }
+
     /// Loads every recorded point of outing `id` into `points` (replacing
     /// them), from the outing's source.
     /// @return the plugin's error, if any
@@ -39,7 +43,8 @@ public:
     }
 
 private:
-    core::InputSet set_;  ///< the sources
+    core::InputSet set_;       ///< the sources
+    core::OutingIndex index_;  ///< every outing of every source
 };
 
 } // namespace app

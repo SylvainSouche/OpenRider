@@ -1,12 +1,6 @@
 #include "core/library.h"
 
-#include "core/plugin_thread.h"
-
-#include <algorithm>
-#include <cmath>
-#include <cstdio>
-#include <ctime>
-#include <functional>
+#include <map>
 
 namespace core {
 
@@ -18,7 +12,7 @@ void Library::Wait()
         worker_.join();
 }
 
-void Library::StartScan(InputSet *inputs, const TypeCatalog *catalog)
+void Library::StartScan(InputSet *inputs, const TypeCatalog *catalog, OutingIndex *index)
 {
     if (scanning_.load())
         return;
@@ -30,7 +24,7 @@ void Library::StartScan(InputSet *inputs, const TypeCatalog *catalog)
     error_.clear();
     hidden_ids_.clear();
     scanning_ = true;
-    worker_ = std::thread(&Library::Run, this, inputs, catalog);
+    worker_ = std::thread(&Library::Run, this, inputs, catalog, index);
 }
 
 std::vector<std::string> Library::HiddenIds()
@@ -53,107 +47,42 @@ std::string Library::Take(std::vector<Outing> &out)
     return scanning_.load() ? std::string() : error_;
 }
 
-namespace {
-
-// Seconds since the epoch of a broken-down UTC time (timegm is POSIX;
-// Windows has _mkgmtime).
-std::time_t TimeFromUtc(std::tm &tm)
+// @impl 0f87-6b36-9001-9e42
+void Library::Run(InputSet *inputs, const TypeCatalog *catalog, OutingIndex *index)
 {
-#ifdef _WIN32
-    return _mkgmtime(&tm);
-#else
-    return timegm(&tm);
-#endif
-}
-
-// Seconds of a "YYYY-MM-DD HH:MM:SS" time (any fixed zone); NaN if unreadable.
-double Seconds(const char *start)
-{
-    std::tm tm{};
-    if (!start || std::sscanf(start, "%d-%d-%d %d:%d:%d", &tm.tm_year, &tm.tm_mon, &tm.tm_mday, &tm.tm_hour, &tm.tm_min,
-                              &tm.tm_sec) != 6)
-        return std::nan("");
-    tm.tm_year -= 1900;
-    tm.tm_mon -= 1;
-    return static_cast<double>(TimeFromUtc(tm));
-}
-
-// `a` and `b` are the same outing recorded twice: started within a minute,
-// distances within 15% when both are known.
-bool SameOuting(const or_outing &a, const or_outing &b)
-{
-    const double ta = Seconds(a.start_local), tb = Seconds(b.start_local);
-    if (std::isnan(ta) || std::isnan(tb) || std::fabs(ta - tb) > 60.0)
-        return false;
-    if (std::isnan(a.distance_m) || std::isnan(b.distance_m) || a.distance_m <= 0.0 || b.distance_m <= 0.0)
-        return true;
-    return std::fabs(a.distance_m - b.distance_m) <= 0.15 * std::max(a.distance_m, b.distance_m);
-}
-
-} // namespace
-
-SourceScan ScanSource(InputSet &inputs, const TypeCatalog &catalog, size_t source, const std::vector<or_outing> &earlier,
-                      const std::function<void(size_t, size_t)> &progress)
-{
-    SourceScan scan;
-    const InputSet::Source &from = inputs.Sources()[source];
-    struct Ctx {
-        std::vector<or_outing> outings;
-        const std::function<void(size_t, size_t)> *progress;
-    } ctx{{}, &progress};
-    auto cb = [](void *user, const or_outing *o, size_t index, size_t total) -> int {
-        Ctx *c = static_cast<Ctx *>(user);
-        c->outings.push_back(*o);
-        if (*c->progress)
-            (*c->progress)(index + 1, total);
-        return 0;
-    };
-    char err[512] = "";
-    int rc = 0;
-    if (from.vtable && from.vtable->list_outings)
-        CallPlugin(from.vtable, [&] { rc = from.vtable->list_outings(from.handle, cb, &ctx, err, sizeof err); });
-    if (rc != 0)
-        scan.error = from.name + ": " + (err[0] ? err : "input plugin failed");
-    for (const or_outing &o : ctx.outings) {
-        if (std::any_of(earlier.begin(), earlier.end(), [&](const or_outing &e) { return SameOuting(e, o); })) {
-            scan.hidden_ids.push_back(o.id);
-            continue;
-        }
-        inputs.Assign(o.id, source);
-        scan.outings.push_back(
-            {o, catalog.Resolve(from.types, o.source_type, o.fit_sport, o.fit_sub_sport), source, !from.confirm_types});
-    }
-    return scan;
-}
-
-SourceScan ScanSource(InputSet &inputs, const TypeCatalog &catalog, size_t source, const std::vector<or_outing> &earlier)
-{
-    return ScanSource(inputs, catalog, source, earlier, {});
-}
-
-void Library::Run(InputSet *inputs, const TypeCatalog *catalog)
-{
-    std::vector<or_outing> earlier;  // outings of the sources already read
-    size_t counted = 0;              // outings announced by those sources
+    // By person, the outings of the sources already read: two people out
+    // together recorded two outings, not the same one twice.
+    std::map<std::string, std::vector<or_outing>> earlier;
+    size_t counted = 0;  // outings announced by those sources
     for (size_t s = 0; s < inputs->Sources().size(); ++s) {
+        const InputSet::Source &source = inputs->Sources()[s];
         size_t announced = 0;
-        SourceScan scan = ScanSource(*inputs, *catalog, s, earlier, [&](size_t done, size_t total) {
+        SourceScan scan = ScanSource(*inputs, *catalog, s, earlier[source.person], [&](size_t done, size_t total) {
             announced = total;
             total_ = counted + total;
             done_ = counted + done;
         });
-        hidden_ += scan.hidden_ids.size();
-        {
-            std::lock_guard<std::mutex> lock(mutex_);
-            hidden_ids_.insert(hidden_ids_.end(), scan.hidden_ids.begin(), scan.hidden_ids.end());
-        }
+        hidden_ += scan.duplicates.size();
         for (const Outing &outing : scan.outings)
-            earlier.push_back(outing.raw);
+            earlier[source.person].push_back(outing.raw);
+        for (const Outing &outing : scan.withheld)
+            if (outing.hidden)  // hidden: so is its duplicate; gone from here only: the duplicate shows
+                earlier[source.person].push_back(outing.raw);
         counted += announced;
+        // Through the combined table; if it fails, the outings as read.
+        const openrider::sdk::Status stored = index->Replace(*inputs, s, scan);
+        const openrider::sdk::Result<std::vector<Outing>> listed =
+            stored.Ok() ? index->Outings(source, s) : openrider::sdk::Result<std::vector<Outing>>::Failure(stored.error);
+        std::string error = scan.error;
+        if (!listed.Ok())
+            error += (error.empty() ? "" : "; ") + listed.error;
+        const std::vector<Outing> &outings = listed.Ok() ? listed.value : scan.outings;
         std::lock_guard<std::mutex> lock(mutex_);
-        pending_.insert(pending_.end(), scan.outings.begin(), scan.outings.end());
-        if (!scan.error.empty())
-            error_ += (error_.empty() ? "" : "; ") + scan.error;
+        for (const DuplicateOuting &duplicate : scan.duplicates)
+            hidden_ids_.push_back(duplicate.outing.raw.id);
+        pending_.insert(pending_.end(), outings.begin(), outings.end());
+        if (!error.empty())
+            error_ += (error_.empty() ? "" : "; ") + error;
     }
     scanning_ = false;
 }

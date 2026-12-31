@@ -3,7 +3,15 @@
  *
  * An input plugin provides outings and their recorded points. It is the
  * only way the application reads activity data; GarminDB is the first
- * implementation. Plugins only read: they never modify their source.
+ * implementation. Plugins never modify their source.
+ *
+ * Since ABI 2.2 an input plugin can be a full provider, one open handle per
+ * account. It then does two more things, both in a database of its own that
+ * the application names in open()'s configuration ("store"):
+ *  - it replicates the provider's data there (sync()), and serves outings
+ *    and points from that copy: the store is a cache of the provider's cloud;
+ *  - it keeps the user's edits there (set_edit()), apart from the replicated
+ *    data, so that a new sync() never loses them.
  *
  * Units are SI throughout: metres, seconds, metres per second. A value the
  * source does not have is NaN (floating point) or -1 (integers).
@@ -70,6 +78,28 @@ typedef int (*or_outing_cb)(void *user, const struct or_outing *outing,
  * stop early. */
 typedef int (*or_point_cb)(void *user, const struct or_point *point);
 
+/* @impl 0f87-6b36-9000-421d */
+/** Attribute "type": the activity type the user settled, as
+ * "sport/sub_sport[+tag]". An edit. */
+#define OR_ATTRIBUTE_TYPE "type"
+/** Attribute "hidden": "1" when the user deleted the outing in the
+ * application, which only hides it. An edit. */
+#define OR_ATTRIBUTE_HIDDEN "hidden"
+/** Attribute "removed": when the outing was found gone from the provider
+ * ("YYYY-MM-DD HH:MM:SS", UTC); the plugin keeps its copy. Set by the
+ * plugin, never by set_edit(). */
+#define OR_ATTRIBUTE_REMOVED "removed"
+
+/** Receives one attribute of an outing from list_attributes(); returns 0 to
+ * continue, non-zero to stop early. */
+typedef int (*or_attribute_cb)(void *user, const char *outing_id,
+                               const char *key, const char *value);
+/** Told of sync()'s progress: `done` items of `total` (0 while unknown) and
+ * what is being done (never NULL); returns 0 to continue, non-zero to
+ * cancel. */
+typedef int (*or_sync_cb)(void *user, size_t done, size_t total,
+                          const char *text);
+
 /** Functions of an input plugin. They return 0 on success; on failure,
  * non-zero with a message written to err (errlen bytes, always
  * NUL-terminated). */
@@ -87,6 +117,23 @@ struct or_input_vtable {
     /** Calls `cb` for every recorded point of an outing, in time order. */
     int (*load_points)(void *handle, const char *outing_id, or_point_cb cb,
                        void *user, char *err, size_t errlen);
+
+    /* Since ABI 2.2. A plugin leaves NULL what it does not do. */
+
+    /** Calls `cb` for every attribute of every outing: the user's edits, and
+     * "removed" for the outings gone from the provider. */
+    int (*list_attributes)(void *handle, or_attribute_cb cb, void *user,
+                           char *err, size_t errlen);
+    /** Records the user's edit `key` = `value` of an outing in the plugin's
+     * store; a NULL `value` takes the edit back. Unknown keys are kept. */
+    int (*set_edit)(void *handle, const char *outing_id, const char *key,
+                    const char *value, char *err, size_t errlen);
+    /** Brings the plugin's copy up to date with the provider, reporting to
+     * `cb`. Cancelled or failed, it keeps what it already fetched, and no
+     * outing is held to be removed. NULL when there is nothing to
+     * replicate: the source is local, or another program's copy. */
+    int (*sync)(void *handle, or_sync_cb cb, void *user, char *err,
+                size_t errlen);
 };
 
 #ifdef __cplusplus

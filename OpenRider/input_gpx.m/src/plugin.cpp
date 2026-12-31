@@ -1,14 +1,16 @@
 // The GPX input plugin: the .gpx files of a folder (and its subfolders),
-// one outing each, behind the input ABI (openrider/input.h).
+// one outing each, behind the input ABI (openrider/input.h). The folder is its
+// provider's data; the user's edits go in the store the application names in
+// the configuration.
 
 #include <openrider/input.h>
 #include <openrider/plugin.h>
+#include <openrider/provider/provider_abi.h>
+#include <openrider/provider/provider_store.h>
 #include <openrider/sdk/motion.h>
 #include <openrider/sdk/stats.h>
 
 #include "gpx/gpx_file.h"
-
-#include <cJSON.h>
 
 #include <algorithm>
 #include <chrono>
@@ -32,6 +34,7 @@ struct Handle {
     std::string dir;                           // the GPX folder
     std::mutex mutex;                          // guards paths
     std::map<std::string, std::string> paths;  // outing id -> file
+    openrider::provider::ProviderStore store;  // the user's edits
 };
 
 void SetErr(char *err, size_t errlen, const std::string &message)
@@ -83,14 +86,7 @@ std::map<std::string, std::string> FilesIn(const std::string &dir)
 
 void *GpxOpen(const char *config, char *err, size_t errlen)
 {
-    std::string dir;
-    if (config && *config) {
-        cJSON *root = cJSON_Parse(config);
-        const cJSON *v = cJSON_GetObjectItemCaseSensitive(root, "dir");
-        if (cJSON_IsString(v))
-            dir = v->valuestring;
-        cJSON_Delete(root);
-    }
+    const std::string dir = openrider::provider::ConfigText(config, "dir");
     if (dir.empty()) {
         SetErr(err, errlen, "gpx: no folder given (config {\"dir\": ...})");
         return nullptr;
@@ -102,6 +98,7 @@ void *GpxOpen(const char *config, char *err, size_t errlen)
     }
     Handle *h = new Handle;
     h->dir = dir;
+    h->store.SetPath(openrider::provider::ConfigText(config, "store"));
     return h;
 }
 
@@ -235,7 +232,18 @@ int GpxPoints(void *handle, const char *outing_id, or_point_cb cb, void *user, c
     return 0;
 }
 
-const or_input_vtable kVtable = {sizeof(or_input_vtable), GpxOpen, GpxClose, GpxList, GpxPoints};
+int GpxAttributes(void *handle, or_attribute_cb cb, void *user, char *err, size_t errlen)
+{
+    return openrider::provider::ListAttributes(static_cast<Handle *>(handle)->store, cb, user, err, errlen);
+}
+
+int GpxSetEdit(void *handle, const char *outing_id, const char *key, const char *value, char *err, size_t errlen)
+{
+    return openrider::provider::SetEdit(static_cast<Handle *>(handle)->store, outing_id, key, value, err, errlen);
+}
+
+const or_input_vtable kVtable = {sizeof(or_input_vtable), GpxOpen,       GpxClose,   GpxList,
+                                 GpxPoints,               GpxAttributes, GpxSetEdit, nullptr};
 const or_plugin_info kInfo = {OR_PLUGIN_API_VERSION, OR_PLUGIN_API_MINOR, OR_PLUGIN_INPUT, OR_PLUGIN_THREAD_SAFE, "gpx",
                               "0.1", &kVtable};
 
