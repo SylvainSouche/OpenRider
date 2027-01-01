@@ -205,6 +205,7 @@ void DrawGraphs(const app::AppModel &model, const app::OutingViewModel &view_mod
         if (!ImPlot::BeginPlot(id, ImVec2(-1.0f, 0.0f), ImPlotFlags_NoLegend))
             continue;
         ImPlot::SetupAxes(graph == rows - 1 ? xlabel : nullptr, ylabel, ImPlotAxisFlags_AutoFit, ImPlotAxisFlags_AutoFit);
+        SetupValueScale(spec, {&series, 1}, height / static_cast<float>(rows) - 3.0f * ImGui::GetTextLineHeight());
         if (spec.type == openrider::sdk::GraphType::Histogram) {
             ImPlotSpec bars;
             bars.Flags = ImPlotStairsFlags_Shaded;

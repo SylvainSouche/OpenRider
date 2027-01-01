@@ -3,6 +3,7 @@
 #include "app/dispatch.h"
 #include "app/graphs.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 
@@ -99,6 +100,43 @@ ATF_TEST_CASE_BODY(hover_finds_the_point)
     ATF_REQUIRE_EQ(c.ViewModel().hover_end_index, -1);
 }
 
+// The logarithmic scale: for the speeds only, the same curve in every
+// unit, both signs and zero; its ticks round values, spaced out.
+ATF_TEST_CASE_WITHOUT_HEAD(log_scale);
+ATF_TEST_CASE_BODY(log_scale)
+{
+    openrider::sdk::SeriesSpec spec;
+    ATF_REQUIRE(!spec.log_scale);
+    ATF_REQUIRE(!app::HasLogScale(openrider::sdk::SeriesKind::Altitude));
+    ATF_REQUIRE(!app::HasLogScale(openrider::sdk::SeriesKind::Grade));
+    ATF_REQUIRE(app::HasLogScale(openrider::sdk::SeriesKind::Speed));
+    ATF_REQUIRE(app::HasLogScale(openrider::sdk::SeriesKind::VerticalSpeed));
+
+    // 720 m/h is 12 m/min and 0.2 m/s: the same position.
+    spec.kind = openrider::sdk::SeriesKind::VerticalSpeed;
+    const double position = app::LogScalePosition(720.0, app::LogScaleStart(spec));
+    spec.vspeed_unit = openrider::sdk::VSpeedUnit::MetresPerMinute;
+    ATF_REQUIRE(std::fabs(app::LogScalePosition(12.0, app::LogScaleStart(spec)) - position) < 1e-9);
+    spec.vspeed_unit = openrider::sdk::VSpeedUnit::MetresPerSecond;
+    ATF_REQUIRE(std::fabs(app::LogScalePosition(0.2, app::LogScaleStart(spec)) - position) < 1e-9);
+
+    ATF_REQUIRE_EQ(app::LogScalePosition(0.0, 100.0), 0.0);
+    ATF_REQUIRE(std::fabs(app::LogScalePosition(-500.0, 100.0) + app::LogScalePosition(500.0, 100.0)) < 1e-9);
+    ATF_REQUIRE(std::fabs(app::LogScaleValue(app::LogScalePosition(-3200.0, 100.0), 100.0) + 3200.0) < 1e-6);
+
+    // A ski tour: up at 600 m/h, down at 4000 m/h.
+    auto same = [](const std::vector<double> &ticks, const std::vector<double> &expected) {
+        bool equal = ticks.size() == expected.size();
+        for (size_t i = 0; equal && i < ticks.size(); ++i)
+            equal = std::fabs(ticks[i] - expected[i]) < 1e-9 * std::max(1.0, std::fabs(expected[i]));
+        return equal;
+    };
+    ATF_REQUIRE(same(app::LogScaleTicks(-4000.0, 600.0, 100.0, 0.05), {-2000, -1000, -500, -200, -100, 0, 100, 200, 500}));
+    ATF_REQUIRE(same(app::LogScaleTicks(-4000.0, 600.0, 100.0, 0.2), {-1000, -200, 0, 500}));  // a low graph
+    ATF_REQUIRE(same(app::LogScaleTicks(0.0, 60.0, 1.0, 0.05), {0, 1, 2, 5, 10, 20, 50}));
+    ATF_REQUIRE(app::LogScaleTicks(3.0, 3.0, 1.0, 0.05).empty());
+}
+
 // The comparison's group: the last (every outing) when it opens; choosing
 // another lists and shows only its outings' runs, and keeps them shown
 // when the runs are rebuilt; runs outside it cannot be shown.
@@ -154,5 +192,6 @@ ATF_INIT_TEST_CASES(tcs)
     ATF_ADD_TEST_CASE(tcs, list_sorting);
     ATF_ADD_TEST_CASE(tcs, graph_stack_keeps_one);
     ATF_ADD_TEST_CASE(tcs, hover_finds_the_point);
+    ATF_ADD_TEST_CASE(tcs, log_scale);
     ATF_ADD_TEST_CASE(tcs, comparison_groups);
 }

@@ -1,8 +1,14 @@
 // Graph controls shared by the outing and comparison panels: the x axis,
 // adding a graph, and one row per graph (series, type, window/unit,
-// remove).
+// logarithmic scale, remove); and the scale itself.
 
 #include "views.h"
+
+#include <implot.h>
+
+#include <algorithm>
+#include <cmath>
+#include <limits>
 
 namespace ui {
 
@@ -87,6 +93,13 @@ void DrawGraphControls(const std::vector<openrider::sdk::SeriesSpec> &graphs, op
                 changed = true;
             }
         }
+        if (app::HasLogScale(spec.kind)) {
+            ImGui::SameLine();
+            if (ImGui::Checkbox("Log scale", &spec.log_scale))
+                changed = true;
+            if (ImGui::IsItemHovered())
+                ImGui::SetTooltip("Logarithmic vertical scale: slow climbs and fast descents both readable");
+        }
         if (graphs.size() > 1) {
             ImGui::SameLine();
             if (ImGui::SmallButton("Remove"))
@@ -100,6 +113,34 @@ void DrawGraphControls(const std::vector<openrider::sdk::SeriesSpec> &graphs, op
         }
         ImGui::PopID();
     }
+}
+
+// @impl 0f87-6b36-0c0d-aba0
+void SetupValueScale(const openrider::sdk::SeriesSpec &spec, std::span<const openrider::sdk::Series> series, float height)
+{
+    if (!spec.log_scale || !app::HasLogScale(spec.kind))
+        return;
+    // ImPlot's own symmetric log scale starts at 2 whatever the unit: it
+    // would change nothing in m/s, and magnify the noise in m/h. The start
+    // travels in the transform's data pointer, read until the plot ends:
+    // one lasting value per spec it can be.
+    static double starts[4];
+    double &start = starts[spec.kind == openrider::sdk::SeriesKind::Speed ? 3 : static_cast<int>(spec.vspeed_unit)];
+    start = app::LogScaleStart(spec);
+    ImPlot::SetupAxisScale(
+        ImAxis_Y1, [](double value, void *data) { return app::LogScalePosition(value, *static_cast<const double *>(data)); },
+        [](double position, void *data) { return app::LogScaleValue(position, *static_cast<const double *>(data)); }, &start);
+    double low = std::numeric_limits<double>::infinity(), high = -low;
+    for (const openrider::sdk::Series &one : series)
+        for (const double value : one.y)
+            if (!std::isnan(value)) {
+                low = std::min(low, value);
+                high = std::max(high, value);
+            }
+    const float line = ImGui::GetTextLineHeight();
+    const std::vector<double> ticks = app::LogScaleTicks(low, high, start, 1.2 * line / std::max(line, height));
+    if (!ticks.empty())
+        ImPlot::SetupAxisTicks(ImAxis_Y1, ticks.data(), static_cast<int>(ticks.size()));
 }
 
 } // namespace ui
