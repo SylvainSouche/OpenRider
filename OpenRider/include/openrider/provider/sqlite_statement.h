@@ -29,6 +29,9 @@ public:
     /// Binds an integer.
     void Bind(int parameter, int64_t value);
 
+    /// Binds bytes, a file's say.
+    void BindBytes(int parameter, const std::string &value);
+
     /// Runs the statement up to its next row.
     /// @return a row is there; false at the end, or on an error (see Ok())
     bool Step();
@@ -47,6 +50,9 @@ public:
     double Number(int column) const;
     /// As an integer (0 for NULL).
     int64_t Integer(int column) const;
+
+    /// As bytes ("" for NULL).
+    std::string Bytes(int column) const;
 
 private:
     sqlite3_stmt *statement_ = nullptr;  ///< the prepared statement

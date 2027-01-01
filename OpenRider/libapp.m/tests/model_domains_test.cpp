@@ -2,6 +2,7 @@
 
 #include <atf-c++.hpp>
 
+#include "app/accounts_domain.h"
 #include "app/comparison_domain.h"
 #include "app/input_source.h"
 #include "app/library_domain.h"
@@ -17,13 +18,14 @@ ATF_TEST_CASE_BODY(each_model_intent_has_one_domain)
 {
     app::AppModel model;
     app::InputSource input;
+    app::AccountsDomain accounts(model, input);
     app::LibraryDomain library(model, input);  // input: non-const, the scan assigns outings to sources
     app::QueryDomain query(model);
     app::OutingDomain outing(model, input);
     app::SegmentsDomain segments(model, input);
     app::ComparisonDomain comparison(model, input);
     app::SessionDomain session(model);
-    const std::vector<const app::ModelDomain *> domains = {&library, &query, &outing, &segments, &comparison, &session};
+    const std::vector<const app::ModelDomain *> domains = {&accounts, &library, &query, &outing, &segments, &comparison, &session};
     auto handlers = [&](app::IntentKind kind) {
         int count = 0;
         for (const app::ModelDomain *domain : domains)
@@ -39,6 +41,8 @@ ATF_TEST_CASE_BODY(each_model_intent_has_one_domain)
         app::IntentKind::SetFilterParam,      app::IntentKind::ResetFilterParams,     app::IntentKind::ReloadOverview,
         app::IntentKind::SetOutingType,       app::IntentKind::ConfirmOutingTypes,    app::IntentKind::ImportFiles,
         app::IntentKind::ImportAccept,        app::IntentKind::ImportCancel,          app::IntentKind::DismissError,
+        app::IntentKind::SyncAccounts,        app::IntentKind::StopSync,              app::IntentKind::SetAccounts,
+        app::IntentKind::RescanLibrary,
         app::IntentKind::ReportError,         app::IntentKind::Quit};
     int model_count = 0;
     for (app::IntentKind kind : model_kinds) {

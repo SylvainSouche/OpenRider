@@ -54,10 +54,16 @@ public:
     /// No source.
     bool Empty() const { return sources_.empty(); }
 
+    /// A scan of every source begins: Assign() starts afresh, so that the
+    /// ids are those a first scan would give. Those assigned before still
+    /// lead to their outings.
+    void BeginScan();
+
     /// Records that outing `native_id` comes from source `source`.
     /// @return the id the application knows it by: `native_id`, unless an
-    ///         outing of another source has it already (two accounts); then
-    ///         one made of both, the same at every scan of the same sources
+    ///         outing of another source has it already in this scan (two
+    ///         accounts); then one made of both, the same at every scan of
+    ///         the same sources
     std::string Assign(const std::string &native_id, size_t source);
 
     /// The id outing `id` has in its source.
@@ -90,16 +96,21 @@ public:
     /// Closes every source (they are left without handles).
     void CloseAll();
 
+    /// Closes every source and forgets them, and their outings.
+    void Clear();
+
 private:
     /// Where an outing comes from.
     struct Owner {
         size_t source = 0;      ///< its source
         std::string native_id;  ///< its id there
+        unsigned scan = 0;      ///< the scan that found it there
     };
 
     std::vector<Source> sources_;         ///< in the order added
-    mutable std::mutex mutex_;            ///< guards owner_
+    mutable std::mutex mutex_;            ///< guards owner_ and scan_
     std::map<std::string, Owner> owner_;  ///< by the application's outing id
+    unsigned scan_ = 0;                   ///< scans begun
 };
 
 } // namespace core

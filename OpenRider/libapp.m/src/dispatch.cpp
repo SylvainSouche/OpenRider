@@ -45,6 +45,8 @@ Owner OwnerOf(IntentKind kind)
         return Owner::Comparison;
     case IntentKind::ResizeList:
     case IntentKind::ResizeMap:
+    case IntentKind::ShowAccounts:
+    case IntentKind::EditAccounts:
     case IntentKind::ShowAbout:
         return Owner::Main;
     default:

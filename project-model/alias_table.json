@@ -725,6 +725,12 @@
     "status": "recorded",
     "type": "dec"
   },
+  "dec-accounts-synced-at-launch": {
+    "active": true,
+    "id": "0f87-6b36-abc0-f808",
+    "status": "recorded",
+    "type": "dec"
+  },
   "dec-active-fetch": {
     "active": true,
     "id": "0f87-6acc-ec91-4c67",
@@ -1967,9 +1973,27 @@
     "status": "asserted",
     "type": "impl"
   },
+  "impl-account-sync": {
+    "active": true,
+    "id": "0f87-6b36-abc0-f575",
+    "status": "asserted",
+    "type": "impl"
+  },
   "impl-accounts": {
     "active": true,
     "id": "0f87-6b36-9001-135a",
+    "status": "asserted",
+    "type": "impl"
+  },
+  "impl-accounts-domain": {
+    "active": true,
+    "id": "0f87-6b36-abc0-f686",
+    "status": "asserted",
+    "type": "impl"
+  },
+  "impl-accounts-window": {
+    "active": true,
+    "id": "0f87-6b36-abc0-b104",
     "status": "asserted",
     "type": "impl"
   },
@@ -2049,6 +2073,24 @@
     "active": true,
     "id": "0f87-6acd-33a9-8156",
     "status": "verified",
+    "type": "impl"
+  },
+  "impl-fit-reader": {
+    "active": true,
+    "id": "0f87-6b36-9e83-6bd4",
+    "status": "asserted",
+    "type": "impl"
+  },
+  "impl-garmin-account": {
+    "active": true,
+    "id": "0f87-6b36-9e83-7141",
+    "status": "asserted",
+    "type": "impl"
+  },
+  "impl-garmin-api": {
+    "active": true,
+    "id": "0f87-6b36-9e83-47e1",
+    "status": "asserted",
     "type": "impl"
   },
   "impl-garmindb-plugin": {
@@ -2169,6 +2211,12 @@
     "active": true,
     "id": "0f87-6acd-3542-dba2",
     "status": "verified",
+    "type": "impl"
+  },
+  "impl-library-refresh": {
+    "active": true,
+    "id": "0f87-6b36-abc0-f55b",
+    "status": "asserted",
     "type": "impl"
   },
   "impl-linux-bsd-builds": {
@@ -4106,6 +4154,12 @@
   "reproj-module": {
     "active": true,
     "id": "0f87-6ada-48b6-678c",
+    "status": "confirmed",
+    "type": "req"
+  },
+  "req-accounts-synced": {
+    "active": true,
+    "id": "0f87-6b36-abc0-f661",
     "status": "confirmed",
     "type": "req"
   },

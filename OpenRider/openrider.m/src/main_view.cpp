@@ -31,6 +31,18 @@ void DrawMenuBar(const app::AppModel &model, app::Intents &out)
             }
         }
         ImGui::Separator();
+        if (ImGui::MenuItem("Synchronize now", nullptr, false, !model.syncing && !model.accounts.empty()))
+            out.Push(app::IntentKind::SyncAccounts);
+        if (ImGui::MenuItem("Stop synchronizing", nullptr, false, model.syncing))
+            out.Push(app::IntentKind::StopSync);
+        if (ImGui::MenuItem("Accounts...")) {
+            app::Intent show{app::IntentKind::ShowAccounts};
+            show.i = 1;
+            for (const app::AccountState &state : model.accounts)
+                show.accounts.push_back(state.account);
+            out.Push(std::move(show));
+        }
+        ImGui::Separator();
         if (ImGui::MenuItem("Quit", "Cmd+Q"))
             out.Push(app::IntentKind::Quit);
         ImGui::EndMenu();
@@ -49,6 +61,15 @@ void DrawStatusBar(const app::AppModel &model, const app::MapViewModel &map)
 {
     ImGui::Separator();
     std::string status = model.status;
+    // The account being synced, and those whose sync failed.
+    float sync_progress = -1.0f;
+    for (const app::AccountState &state : model.accounts) {
+        const bool running = state.sync.phase == core::SyncPhase::Running;
+        if (running || state.sync.phase == core::SyncPhase::Failed)
+            status += "  |  " + app::AccountLabel(state.account) + ": " + SyncText(state);
+        if (running)
+            sync_progress = state.sync.total ? static_cast<float>(state.sync.done) / static_cast<float>(state.sync.total) : 0.0f;
+    }
     if (map.tile_errors > 0)
         status += "  |  map: " + std::to_string(map.tile_errors) + " tile errors";
     if (map.tiles_pending > 0)
@@ -59,6 +80,8 @@ void DrawStatusBar(const app::AppModel &model, const app::MapViewModel &map)
         progress = model.scan_total ? static_cast<float>(model.scanned) / static_cast<float>(model.scan_total) : 0.0f;
     else if (model.tracks_loading)
         progress = model.tracks_total ? static_cast<float>(model.tracks_done) / static_cast<float>(model.tracks_total) : 0.0f;
+    else
+        progress = sync_progress;
     if (progress >= 0.0f) {
         ImGui::SameLine(ImGui::GetContentRegionAvail().x * 0.6f);
         ImGui::ProgressBar(progress, ImVec2(-1.0f, 0.0f));
@@ -307,6 +330,7 @@ void DrawMainView(const app::AppModel &model, const ViewModels &view_models, Tex
     DrawStatusBar(model, view_models.map);
     ImGui::End();
     DrawAbout(view_models.main, out);
+    DrawAccountsWindow(model, view_models.main, out);
     DrawTypeConfirmation(model, out);
     DrawImportPopup(model, out);
     DrawErrorPopup(model, out);

@@ -4,6 +4,7 @@
 /// hands each one to the single controller owning that kind.
 #pragma once
 
+#include "core/accounts.h"
 #include "core/outing_selection.h"
 
 #include <openrider/sdk/series.h>
@@ -38,6 +39,11 @@ enum class IntentKind {
     ImportFiles,         ///< ids: paths of files to import, one after the other
     ImportAccept,        ///< the file being imported is kept, its type settled
     ImportCancel,        ///< the file being imported is dropped
+    SyncAccounts,        ///< every account brought up to date with its provider, and the library read again
+    StopSync,            ///< the running sync ends; what it fetched is kept
+    SetAccounts,         ///< accounts: the user's list from now on
+    ReopenAccounts,      ///< the accounts of the user's list opened, in place of those open
+    RescanLibrary,       ///< the outings read again from the open accounts
     DismissError,        ///< drops the error shown
     ReportError,         ///< text
     Quit,                ///< ends the application
@@ -81,6 +87,8 @@ enum class IntentKind {
     // MainViewController
     ResizeList,          ///< x: pixels
     ResizeMap,           ///< y: pixels
+    ShowAccounts,        ///< i: 0/1, accounts: those to edit
+    EditAccounts,        ///< accounts: as edited so far
     ShowAbout,           ///< i: 0/1
 };
 
@@ -99,6 +107,7 @@ struct Intent {
     double z = 0.0;                ///< third real argument
     std::string text;              ///< text argument
     std::vector<std::string> ids;  ///< outing ids argument
+    std::vector<core::Account> accounts;  ///< accounts argument
     openrider::sdk::SeriesSpec spec;         ///< graph specification argument
 };
 

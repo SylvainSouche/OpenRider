@@ -12,6 +12,13 @@ void MainViewController::Handle(const Intent &intent)
     case IntentKind::ResizeMap:
         view_model_.map_height = static_cast<float>(intent.y);
         break;
+    case IntentKind::ShowAccounts:
+        view_model_.show_accounts = intent.i != 0;
+        view_model_.accounts = intent.accounts;
+        break;
+    case IntentKind::EditAccounts:
+        view_model_.accounts = intent.accounts;
+        break;
     case IntentKind::ShowAbout:
         view_model_.show_about = intent.i != 0;
         break;

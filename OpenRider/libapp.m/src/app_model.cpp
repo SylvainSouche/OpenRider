@@ -2,6 +2,12 @@
 
 namespace app {
 
+std::string AccountLabel(const core::Account &account)
+{
+    const std::string label = core::TraitsOf(account.provider).label;
+    return account.name == core::Account{}.name ? label : label + " (" + account.name + ")";
+}
+
 bool AppModel::AnyFilterOn() const
 {
     for (const FilterState &filter : filters)

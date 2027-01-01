@@ -22,15 +22,16 @@ void Library::StartScan(InputSet *inputs, const TypeCatalog *catalog, OutingInde
     total_ = 0;
     hidden_ = 0;
     error_.clear();
-    hidden_ids_.clear();
+    duplicates_.clear();
+    inputs->BeginScan();
     scanning_ = true;
     worker_ = std::thread(&Library::Run, this, inputs, catalog, index);
 }
 
-std::vector<std::string> Library::HiddenIds()
+std::vector<DuplicateOuting> Library::Duplicates()
 {
     std::lock_guard<std::mutex> lock(mutex_);
-    return hidden_ids_;
+    return duplicates_;
 }
 
 float Library::Progress() const
@@ -78,8 +79,7 @@ void Library::Run(InputSet *inputs, const TypeCatalog *catalog, OutingIndex *ind
             error += (error.empty() ? "" : "; ") + listed.error;
         const std::vector<Outing> &outings = listed.Ok() ? listed.value : scan.outings;
         std::lock_guard<std::mutex> lock(mutex_);
-        for (const DuplicateOuting &duplicate : scan.duplicates)
-            hidden_ids_.push_back(duplicate.outing.raw.id);
+        duplicates_.insert(duplicates_.end(), scan.duplicates.begin(), scan.duplicates.end());
         pending_.insert(pending_.end(), outings.begin(), outings.end());
         if (!error.empty())
             error_ += (error_.empty() ? "" : "; ") + error;

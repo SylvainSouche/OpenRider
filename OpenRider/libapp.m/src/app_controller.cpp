@@ -2,15 +2,13 @@
 
 #include "app/reports.h"
 
-#include "core/accounts.h"
-
 namespace app {
 
 AppController::AppController(AppModel &model)
-    : model_(model), library_(model, input_), query_(model), outing_(model, input_), segments_(model, input_),
+    : model_(model), accounts_(model, input_), library_(model, input_), query_(model), outing_(model, input_), segments_(model, input_),
       comparison_(model, input_), session_(model),
-      // Tick order: outings and tracks first, then what depends on them.
-      domains_{&library_, &query_, &outing_, &segments_, &comparison_, &session_}
+      // Tick order: accounts first, their sync has outings read again; outings and tracks first, then what depends on them.
+      domains_{&accounts_, &library_, &query_, &outing_, &segments_, &comparison_, &session_}
 {
 }
 
@@ -45,12 +43,15 @@ void AppController::AddInput(const or_input_vtable *input, void *handle, std::st
 
 void AppController::AddInput(core::InputSet::Source source)
 {
-    model_.input_name += (model_.input_name.empty() ? "" : " + ") + source.name;
-    if (source.account != core::Account{}.name)
-        model_.input_name += " (" + source.account + ")";
-    model_.can_import = model_.can_import || !source.import_dir.empty();
-    input_.Add(std::move(source));
+    accounts_.Add(std::move(source));
 }
+
+void AppController::AddProvider(const std::string &name, const or_input_vtable *vtable)
+{
+    accounts_.AddProvider(name, vtable);
+}
+
+void AppController::OpenAccounts(const std::string &support) { accounts_.Open(support); }
 
 void AppController::SetLibraryFile(const std::string &path)
 {
@@ -71,7 +72,11 @@ void AppController::AddFilter(const or_filter_vtable *filter) { outing_.AddFilte
 
 void AppController::AddSegmentMethod(const or_segments_vtable *method) { segments_.AddMethod(method); }
 
-void AppController::Start() { library_.Start(); }
+void AppController::Start()
+{
+    library_.Start();
+    accounts_.Sync(false);
+}
 
 void AppController::CloseInputs() { input_.Set().CloseAll(); }
 
@@ -83,6 +88,13 @@ void AppController::Tick(Intents &out)
 
 void AppController::Handle(const Intent &intent, Intents &out)
 {
+    if (intent.kind == IntentKind::ReopenAccounts) {
+        Shutdown();
+        library_.Reset();
+        accounts_.Reopen();
+        Start();
+        return;
+    }
     for (ModelDomain *domain : domains_)
         if (domain->Handles(intent.kind)) {
             domain->Handle(intent, out);

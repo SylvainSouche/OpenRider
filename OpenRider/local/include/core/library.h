@@ -60,8 +60,8 @@ public:
     /// Outings left out of the finished scan as duplicates.
     size_t Hidden() const { return hidden_.load(); }
 
-    /// Ids of the outings left out of the finished scan as duplicates.
-    std::vector<std::string> HiddenIds();
+    /// The outings left out of the finished scan as duplicates.
+    std::vector<DuplicateOuting> Duplicates();
 
 private:
     /// The scan, run on the worker thread.
@@ -75,7 +75,7 @@ private:
     std::mutex mutex_;              ///< guards pending_ and error_
     std::vector<Outing> pending_;   ///< read, not yet taken
     std::string error_;             ///< error of the finished scan
-    std::vector<std::string> hidden_ids_;  ///< duplicates left out
+    std::vector<DuplicateOuting> duplicates_;  ///< left out
 };
 
 } // namespace core

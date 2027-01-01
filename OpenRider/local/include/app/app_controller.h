@@ -2,6 +2,7 @@
 /// The controller of the application model.
 #pragma once
 
+#include "app/accounts_domain.h"
 #include "app/app_model.h"
 #include "app/comparison_domain.h"
 #include "app/input_source.h"
@@ -22,7 +23,7 @@ namespace app {
 
 // @impl 0f87-6ace-5fd7-0165
 /// The only owner of the code changing AppModel. The model's behaviour is
-/// split into domains (ModelDomain): the outing library, the list query,
+/// split into domains (ModelDomain): the accounts, the outing library, the list query,
 /// the selected outing, segments, the segment comparison and the session.
 /// AppController owns them and the input plugin they share, configures
 /// them at start-up, routes every model intent to the domain handling its
@@ -63,6 +64,15 @@ public:
     /// Adds an open input source, its account and store given too.
     void AddInput(core::InputSet::Source source);
 
+    /// Adds an input plugin accounts can be opened with.
+    /// @param name the plugin's name
+    /// @param vtable its functions
+    void AddProvider(const std::string &name, const or_input_vtable *vtable);
+
+    /// Opens the user's accounts (AccountsDomain::Open).
+    /// @param support folder of the user's application data
+    void OpenAccounts(const std::string &support);
+
     /// Keeps the combined table of every account's outings in `path` (in
     /// memory if this is not called, or fails: a problem is reported).
     void SetLibraryFile(const std::string &path);
@@ -74,7 +84,8 @@ public:
     /// added is selected.
     void AddSegmentMethod(const or_segments_vtable *method);
 
-    /// Begins scanning outings.
+    /// Begins scanning outings, as they were last copied, and syncing every
+    /// account.
     void Start();
 
     /// Closes every input source; after Shutdown(), before exit.
@@ -85,7 +96,8 @@ public:
     void Tick(Intents &out);
 
     /// Hands a model intent to the domain handling its kind (see
-    /// IntentKind); ignores others.
+    /// IntentKind); ignores others. ReopenAccounts concerns them all: they
+    /// stop, and start again on the accounts now listed.
     /// @param intent the intent to handle
     /// @param out receives follow-up intents
     void Handle(const Intent &intent, Intents &out);
@@ -96,6 +108,7 @@ public:
 private:
     AppModel &model_;              ///< the model the domains change
     InputSource input_;            ///< the input plugin, shared by the domains reading outings
+    AccountsDomain accounts_;      ///< the accounts open, and their sync
     LibraryDomain library_;        ///< outings and overview tracks
     QueryDomain query_;            ///< which outings are listed
     OutingDomain outing_;          ///< the selected outing

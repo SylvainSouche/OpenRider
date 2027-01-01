@@ -4,7 +4,6 @@
 
 #include <algorithm>
 #include <cctype>
-#include <iterator>
 
 namespace core {
 
@@ -36,22 +35,46 @@ bool PlainName(const std::string &name)
 
 } // namespace
 
+ProviderTraits TraitsOf(const std::string &provider)
+{
+    if (provider == "garmin")
+        return {"Garmin Connect", "key_file", "API key file", "~/.config/garmin/connect-personal-api-key",
+                "garmin_connect", 0, false};
+    if (provider == "garmindb")
+        return {"GarminDB", "base_dir", "GarminDB folder", "~/HealthData", "garmin_connect", 1, true};
+    if (provider == "gpx")
+        return {"GPX files", "dir", "Folder", "OpenRider's own", "gpx", 2, true};
+    return {provider, "", "", "", provider, 3, true};
+}
+
 std::vector<Account> AccountsOf(const std::string &json, const std::vector<std::string> &providers,
                                 std::vector<std::string> &problems)
 {
-    std::vector<Account> listed;
+    std::vector<Account> accounts;
     cJSON *root = json.empty() ? nullptr : cJSON_Parse(json.c_str());
-    if (!json.empty() && !cJSON_IsArray(root))
-        problems.push_back("not a JSON list of accounts");
-    const cJSON *list = cJSON_IsArray(root) ? root : nullptr;
+    if (!cJSON_IsArray(root)) {
+        if (!json.empty())
+            problems.push_back("not a JSON list of accounts");
+        cJSON_Delete(root);
+        for (const std::string &provider : providers)
+            if (TraitsOf(provider).standard) {
+                Account standard;
+                standard.provider = provider;
+                accounts.push_back(standard);
+            }
+        std::stable_sort(accounts.begin(), accounts.end(), [](const Account &a, const Account &b) {
+            return TraitsOf(a.provider).rank < TraitsOf(b.provider).rank;
+        });
+        return accounts;
+    }
     const cJSON *item = nullptr;
-    cJSON_ArrayForEach(item, list)
+    cJSON_ArrayForEach(item, root)
     {
         Account account;
         account.provider = Text(item, "provider", "");
         account.name = Text(item, "account", account.name);
         account.person = Text(item, "person", account.person);
-        if (const cJSON *config = cJSON_GetObjectItemCaseSensitive(item, "config"); cJSON_IsObject(config))
+        if (const cJSON *config = cJSON_GetObjectItemCaseSensitive(item, "config"); cJSON_IsObject(config) && config->child)
             account.config = Printed(config);
         const std::string label = "account \"" + account.name + "\" of \"" + account.provider + "\"";
         // Names differing only by case would share a file on some systems.
@@ -65,24 +88,33 @@ std::vector<Account> AccountsOf(const std::string &json, const std::vector<std::
             problems.push_back(label + ": no such input plugin");
         else if (!PlainName(account.name))
             problems.push_back(label + ": the name takes letters, digits, '-' and '_' only");
-        else if (std::any_of(listed.begin(), listed.end(), same))
+        else if (std::any_of(accounts.begin(), accounts.end(), same))
             problems.push_back(label + ": listed twice");
         else
-            listed.push_back(account);
+            accounts.push_back(account);
     }
     cJSON_Delete(root);
-    std::vector<Account> accounts;
-    for (const std::string &provider : providers) {
-        const size_t before = accounts.size();
-        std::copy_if(listed.begin(), listed.end(), std::back_inserter(accounts),
-                     [&](const Account &a) { return a.provider == provider; });
-        if (accounts.size() == before) {
-            Account standard;
-            standard.provider = provider;
-            accounts.push_back(standard);
-        }
-    }
     return accounts;
+}
+
+std::string AccountsJson(const std::vector<Account> &accounts)
+{
+    cJSON *root = cJSON_CreateArray();
+    for (const Account &account : accounts) {
+        cJSON *item = cJSON_CreateObject();
+        cJSON_AddStringToObject(item, "provider", account.provider.c_str());
+        cJSON_AddStringToObject(item, "account", account.name.c_str());
+        cJSON_AddStringToObject(item, "person", account.person.c_str());
+        if (!account.config.empty())
+            if (cJSON *config = cJSON_Parse(account.config.c_str()))
+                cJSON_AddItemToObject(item, "config", config);
+        cJSON_AddItemToArray(root, item);
+    }
+    char *text = cJSON_Print(root);
+    const std::string out = text ? text : "[]";
+    cJSON_free(text);
+    cJSON_Delete(root);
+    return out;
 }
 
 std::string WithMember(const std::string &config, const std::string &name, const std::string &value)
@@ -93,8 +125,9 @@ std::string WithMember(const std::string &config, const std::string &name, const
         return config;
     }
     cJSON_DeleteItemFromObjectCaseSensitive(root, name.c_str());
-    cJSON_AddStringToObject(root, name.c_str(), value.c_str());
-    const std::string out = Printed(root);
+    if (!value.empty())
+        cJSON_AddStringToObject(root, name.c_str(), value.c_str());
+    const std::string out = root->child ? Printed(root) : "";
     cJSON_Delete(root);
     return out;
 }

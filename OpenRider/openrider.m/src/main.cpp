@@ -13,31 +13,16 @@
 
 #include "views.h"
 
-#include "core/accounts.h"
+#include "core/account_file.h"
 #include "core/log.h"
 #include "core/paths.h"
-#include "core/plugin_thread.h"
 #include "core/plugins.h"
 
-#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 
 namespace {
-
-std::string ReadFile(const std::string &path)
-{
-    std::string out;
-    if (FILE *f = std::fopen(path.c_str(), "rb")) {
-        char buf[8192];
-        size_t n;
-        while ((n = std::fread(buf, 1, sizeof buf, f)) > 0)
-            out.append(buf, n);
-        std::fclose(f);
-    }
-    return out;
-}
 
 void GlfwError(int code, const char *text)
 {
@@ -45,51 +30,17 @@ void GlfwError(int code, const char *text)
     core::LogLine("GLFW error %d: %s", code, text);
 }
 
-// How the application treats the outings of `account`: the type table they
-// resolve with, whether their types are to be confirmed, where imported files
-// go, and the plugin's own database.
-core::InputSet::Source SourceOf(const core::Account &account, const std::string &support)
-{
-    core::InputSet::Source source;
-    source.name = account.provider;
-    source.types = account.provider == "garmindb" ? "garmin_connect" : account.provider;
-    source.account = account.name;
-    source.person = account.person;
-    source.store = core::AccountStore(support, account);
-    if (account.provider == "gpx") {
-        source.confirm_types = true;
-        source.import_dir = core::MemberOf(account.config, "dir");
-        if (source.import_dir.empty())
-            source.import_dir = support + (account.name == core::Account{}.name ? "/gpx" : "/gpx-" + account.name);
-        core::MakeDirs(source.import_dir);
-    }
-    return source;
-}
-
-// The configuration `source`'s plugin is opened with: the account's, else for
-// GarminDB the one in garmindb.json in the user folder ({"base_dir": "..."}),
-// else the plugin's defaults (~/HealthData); and the store.
-std::string SourceConfig(const core::Account &account, const core::InputSet::Source &source)
-{
-    std::string config = account.config;
-    if (config.empty() && account.provider == "garmindb")
-        config = ReadFile(core::UserSupportDir() + "/garmindb.json");
-    if (!source.import_dir.empty())
-        config = core::WithMember(config, "dir", source.import_dir);
-    return core::WithMember(config, "store", source.store);
-}
-
 // Plugins found on disk become the controllers' services.
 void ConnectServices(app::AppController &ctl, app::MapViewController &map, app::Intents &out)
 {
     const std::vector<std::string> roots = {core::BundledPluginsDir(), core::UserPluginsDir()};
     const std::string share = core::BundledShareDir();
-    ctl.LoadTypes(ReadFile(share + "/types/labels.json"), "garmin_connect",
-                   ReadFile(share + "/types/garmin_connect.json"));
+    ctl.LoadTypes(core::ReadTextFile(share + "/types/labels.json"), "garmin_connect",
+                   core::ReadTextFile(share + "/types/garmin_connect.json"));
     // GPX files: Garmin Connect's own exports use its type keys; other
     // applications' names on top.
-    ctl.LoadTypeSource("gpx", ReadFile(share + "/types/garmin_connect.json"));
-    ctl.LoadTypeSource("gpx", ReadFile(share + "/types/gpx.json"));
+    ctl.LoadTypeSource("gpx", core::ReadTextFile(share + "/types/garmin_connect.json"));
+    ctl.LoadTypeSource("gpx", core::ReadTextFile(share + "/types/gpx.json"));
     ctl.SetOutingTypesFile(core::UserSupportDir() + "/outing_types.json");
 
     const core::PluginScan filters = core::LoadPlugins(roots, OR_PLUGIN_FILTER);
@@ -109,41 +60,16 @@ void ConnectServices(app::AppController &ctl, app::MapViewController &map, app::
         out.PushText(app::IntentKind::ReportError, "Plugin refused: " + p);
     for (const std::string &p : inputs.problems)
         out.PushText(app::IntentKind::ReportError, "Plugin refused: " + p);
-    // Every input source, GarminDB first (it wins over duplicates): one
-    // account each, or those the user lists in accounts.json.
     const std::string support = core::UserSupportDir();
     ctl.SetLibraryFile(support + "/library.sqlite");
-    std::vector<core::LoadedPlugin> ordered = inputs.loaded;
-    std::stable_sort(ordered.begin(), ordered.end(), [](const core::LoadedPlugin &a, const core::LoadedPlugin &b) {
-        return std::string(a.info->name) == "garmindb" && std::string(b.info->name) != "garmindb";
-    });
-    std::vector<std::string> providers, problems;
-    for (const core::LoadedPlugin &p : ordered)
-        providers.push_back(p.info->name);
-    bool opened = false;
-    for (const core::Account &account : core::AccountsOf(ReadFile(support + "/accounts.json"), providers, problems)) {
-        const core::LoadedPlugin &p =
-            ordered[static_cast<size_t>(std::find(providers.begin(), providers.end(), account.provider) - providers.begin())];
-        core::InputSet::Source source = SourceOf(account, support);
-        source.vtable = static_cast<const or_input_vtable *>(p.info->vtable);
-        const std::string config = SourceConfig(account, source);
-        char err[512] = "";
-        core::CallPlugin(source.vtable, [&] { source.handle = source.vtable->open(config.c_str(), err, sizeof err); });
-        if (!source.handle) {
-            out.PushText(app::IntentKind::ReportError, "Cannot open " + account.provider + ": " + err);
-            continue;
-        }
-        core::LogLine("input plugin %s %s (%s), account %s", p.info->name, p.info->version, p.path.c_str(),
-                      account.name.c_str());
-        ctl.AddInput(source);
-        opened = true;
+    for (const core::LoadedPlugin &p : inputs.loaded) {
+        ctl.AddProvider(p.info->name, static_cast<const or_input_vtable *>(p.info->vtable));
+        core::LogLine("input plugin %s %s (%s)", p.info->name, p.info->version, p.path.c_str());
     }
-    for (const std::string &p : problems)
-        out.PushText(app::IntentKind::ReportError, "accounts.json: " + p);
     if (inputs.loaded.empty())
         out.PushText(app::IntentKind::ReportError, "No input plugin found in " + roots[0] + "/input");
-    if (opened)
-        ctl.Start();
+    ctl.OpenAccounts(support);
+    ctl.Start();
     // Coordinate systems: those shipped, then the user's own (optional).
     for (const std::string &p : map.LoadCrs(share + "/crs.txt"))
         out.PushText(app::IntentKind::ReportError, "Coordinate systems: " + p);
