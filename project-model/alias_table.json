@@ -881,6 +881,12 @@
     "status": "recorded",
     "type": "dec"
   },
+  "dec-graph-log-scale": {
+    "active": true,
+    "id": "0f87-6b36-0c0d-aab6",
+    "status": "recorded",
+    "type": "dec"
+  },
   "dec-graph-type": {
     "active": true,
     "id": "0f87-6acd-3338-b48d",
@@ -1751,6 +1757,12 @@
     "status": "confirmed",
     "type": "req"
   },
+  "graph-log-scale": {
+    "active": true,
+    "id": "0f87-6b36-0c0d-70b0",
+    "status": "confirmed",
+    "type": "req"
+  },
   "graph-series-dropdown": {
     "active": true,
     "id": "0f87-6acd-0221-d9d4",
@@ -1989,6 +2001,12 @@
     "active": true,
     "id": "0f87-6acd-32ed-0184",
     "status": "verified",
+    "type": "impl"
+  },
+  "impl-graph-log-scale": {
+    "active": true,
+    "id": "0f87-6b36-0c0d-aba0",
+    "status": "asserted",
     "type": "impl"
   },
   "impl-graphs": {

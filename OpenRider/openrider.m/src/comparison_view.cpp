@@ -100,6 +100,11 @@ void DrawComparisonGraphs(const app::AppModel &model, const app::ComparisonViewM
         if (!ImPlot::BeginPlot(id, ImVec2(-1.0f, 0.0f), g == 0 ? ImPlotFlags_None : ImPlotFlags_NoLegend))
             continue;
         ImPlot::SetupAxes(g == rows - 1 ? xlabel : nullptr, ylabel, ImPlotAxisFlags_AutoFit, ImPlotAxisFlags_AutoFit);
+        std::vector<openrider::sdk::Series> curves(model.comparison.runs.size());  // empty for a passage not shown
+        for (size_t r = 0; r < curves.size() && r < view_model.shown.size(); ++r)
+            if (view_model.shown[r])
+                curves[r] = app::GraphSeries(model.comparison.runs[r].points, view_model.xaxis, spec);
+        SetupValueScale(spec, curves, height / static_cast<float>(rows) - 3.0f * ImGui::GetTextLineHeight());
         struct Reading {
             size_t run;
             double value;
@@ -112,7 +117,7 @@ void DrawComparisonGraphs(const app::AppModel &model, const app::ComparisonViewM
             const std::string label = PassageLabel(model, run);
             ImPlotSpec style;
             style.LineColor = RunColour(r);
-            const openrider::sdk::Series series = app::GraphSeries(run.points, view_model.xaxis, spec);
+            const openrider::sdk::Series &series = curves[r];
             if (spec.type == openrider::sdk::GraphType::Histogram) {
                 ImPlot::PlotStairs(label.c_str(), series.x.data(), series.y.data(), static_cast<int>(series.x.size()), style);
                 continue;

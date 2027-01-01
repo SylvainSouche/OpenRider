@@ -32,6 +32,7 @@ tags made then. Dates are UTC, from GitHub's record of when each landing reached
 
 | Version | Date | Commit | Landing | What changed |
 |---|---|---|---|---|
+| 0.6.1 | 2027-01-01 | (at merge) | PR #16 | Logarithmic vertical scale, by a check box, on graphs of speed and vertical speed |
 | 0.6.0 | 2026-11-28 | (at merge) | PR #14 | Segment comparison: whole outings, not only their passages; groups of the outings sharing the same segments |
 
 ### 0.5: Windows on every toolchain
