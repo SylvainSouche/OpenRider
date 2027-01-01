@@ -338,6 +338,29 @@ ATF_TEST_CASE_BODY(segment_comparison)
     f.Send(app::IntentKind::ComparisonHoverEnd);
     ATF_REQUIRE(!f.comparison.ViewModel().hovering);
 
+    // Its group: both running outings, sharing the one segment.
+    ATF_REQUIRE_EQ(f.model.comparison.groups.size(), 1u);
+    ATF_REQUIRE_EQ(f.model.comparison.groups[0].route_ids.size(), 2u);
+    ATF_REQUIRE_EQ(f.comparison.ViewModel().group, 0u);
+
+    // Whole outings: one run per outing, every point, from the start; the
+    // selection follows, and the map refits to them.
+    const unsigned runs_version = f.model.comparison.runs_version;
+    f.Send(app::IntentKind::SetComparisonWhole, 1);
+    app::Step(f.c, f.intents);
+    ATF_REQUIRE(f.model.comparison.whole);
+    ATF_REQUIRE(f.model.comparison.runs_version != runs_version);
+    ATF_REQUIRE_EQ(f.model.comparison.runs.size(), 2u);
+    ATF_REQUIRE_EQ(f.model.comparison.runs[0].points.size(), 100u);
+    ATF_REQUIRE_EQ(f.model.comparison.runs[0].duration_s, 99.0);
+    ATF_REQUIRE_EQ(f.model.comparison.runs[0].along_m.size(), 100u);
+    const double along = f.model.comparison.runs[0].along_m[50], dist = f.model.comparison.runs[0].points[50].dist_m;
+    ATF_REQUIRE(along == dist || (std::isnan(along) && std::isnan(dist)));  // the distance from the start
+    ATF_REQUIRE(f.comparison.ViewModel().shown == (std::vector<bool>{true, true}));
+    f.Send(app::IntentKind::SetComparisonWhole, 0);
+    ATF_REQUIRE(!f.model.comparison.whole);
+    ATF_REQUIRE_EQ(f.model.comparison.runs.size(), 2u);
+
     f.Send(app::IntentKind::CloseSegmentComparison);
     ATF_REQUIRE(!f.model.comparison.open);
 }

@@ -533,9 +533,27 @@
     "status": "confirmed",
     "type": "req"
   },
+  "comparison-group-ladder": {
+    "active": true,
+    "id": "0f87-6b0b-0f53-4435",
+    "status": "confirmed",
+    "type": "req"
+  },
+  "comparison-groups": {
+    "active": true,
+    "id": "0f87-6b0b-08cc-335a",
+    "status": "confirmed",
+    "type": "req"
+  },
   "comparison-hover": {
     "active": true,
     "id": "0f87-6ace-37d9-2162",
+    "status": "confirmed",
+    "type": "req"
+  },
+  "comparison-whole-outings": {
+    "active": true,
+    "id": "0f87-6b0b-08cc-2100",
     "status": "confirmed",
     "type": "req"
   },
@@ -707,6 +725,18 @@
     "status": "recorded",
     "type": "dec"
   },
+  "dec-comparison-group-ladder": {
+    "active": true,
+    "id": "0f87-6b0b-0f53-87d0",
+    "status": "recorded",
+    "type": "dec"
+  },
+  "dec-comparison-whole-and-groups": {
+    "active": true,
+    "id": "0f87-6b0b-08cc-b91b",
+    "status": "recorded",
+    "type": "dec"
+  },
   "dec-compat-header": {
     "active": true,
     "id": "0f87-6acd-2e44-d9c7",
@@ -848,6 +878,12 @@
   "dec-gpx-routes": {
     "active": true,
     "id": "0f87-6adb-a588-a2a3",
+    "status": "recorded",
+    "type": "dec"
+  },
+  "dec-graph-log-scale": {
+    "active": true,
+    "id": "0f87-6b36-0c0d-aab6",
     "status": "recorded",
     "type": "dec"
   },
@@ -1721,6 +1757,12 @@
     "status": "confirmed",
     "type": "req"
   },
+  "graph-log-scale": {
+    "active": true,
+    "id": "0f87-6b36-0c0d-70b0",
+    "status": "confirmed",
+    "type": "req"
+  },
   "graph-series-dropdown": {
     "active": true,
     "id": "0f87-6acd-0221-d9d4",
@@ -1865,10 +1907,22 @@
     "status": "verified",
     "type": "impl"
   },
+  "impl-comparison-groups": {
+    "active": true,
+    "id": "0f87-6b0b-08cc-11d4",
+    "status": "asserted",
+    "type": "impl"
+  },
   "impl-comparison-hover": {
     "active": true,
     "id": "0f87-6ace-37d9-900e",
     "status": "verified",
+    "type": "impl"
+  },
+  "impl-comparison-whole-outings": {
+    "active": true,
+    "id": "0f87-6b0b-08cc-275f",
+    "status": "asserted",
     "type": "impl"
   },
   "impl-compat-header": {
@@ -1947,6 +2001,12 @@
     "active": true,
     "id": "0f87-6acd-32ed-0184",
     "status": "verified",
+    "type": "impl"
+  },
+  "impl-graph-log-scale": {
+    "active": true,
+    "id": "0f87-6b36-0c0d-aba0",
+    "status": "asserted",
     "type": "impl"
   },
   "impl-graphs": {

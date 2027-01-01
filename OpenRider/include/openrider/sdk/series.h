@@ -38,6 +38,7 @@ struct SeriesSpec {
     double vspeed_window_s = 60.0;                       ///< vertical speed window (s): 30, 60 or 300
     VSpeedUnit vspeed_unit = VSpeedUnit::MetresPerHour;  ///< vertical speed unit
     double grade_window_m = 100.0;                       ///< grade window (m): 100, 500 or 1000
+    bool log_scale = false;                              ///< logarithmic vertical scale (speeds only)
 };
 
 /// A series ready to plot.

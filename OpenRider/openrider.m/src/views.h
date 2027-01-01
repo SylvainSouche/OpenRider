@@ -13,6 +13,9 @@
 #include "app/graphs.h"
 #include "app/map_view_utils.h"
 
+#include <span>
+#include <vector>
+
 namespace ui {
 
 /// Every view model, read-only, as the views see them.
@@ -61,10 +64,15 @@ struct GraphIntents {
 };
 
 /// The x axis choice, an "add graph" button and one row of controls per
-/// graph (series, type, window/unit, remove); without times (`timed`
+/// graph (series, type, window/unit, logarithmic scale, remove); without times (`timed`
 /// false: a route), the time axis is greyed out.
 void DrawGraphControls(const std::vector<openrider::sdk::SeriesSpec> &graphs, openrider::sdk::XAxis xaxis, const GraphIntents &intents,
                        app::Intents &out, bool timed = true);
+
+/// Sets up the vertical axis of the plot begun, `height` pixels high, for
+/// `series` drawn as `spec` says: nothing to do for a linear scale, the
+/// transform and the ticks for a logarithmic one. After SetupAxes().
+void SetupValueScale(const openrider::sdk::SeriesSpec &spec, std::span<const openrider::sdk::Series> series, float height);
 
 /// The map, `width` x `height` pixels at the cursor: tiles, tracks,
 /// attribution; mouse actions reported as intents.

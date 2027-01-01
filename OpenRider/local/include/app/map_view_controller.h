@@ -88,7 +88,7 @@ struct MapViewModel {
     int hovered_group = -1;                   ///< overview with segments: AppModel::segment_groups index, -1 = none
     int hovered_segment = -1;                 ///< its segment id under the mouse, -1 = none
     std::string fitted_outing;                ///< outing the outing camera was fitted to
-    unsigned fitted_comparison = 0;           ///< comparison generation the comparison camera was fitted to
+    unsigned fitted_comparison = 0;           ///< comparison runs (SegmentComparison::runs_version) the comparison camera was fitted to
 
     /// The camera of the current mode.
     const MapCamera &Camera() const
@@ -175,7 +175,7 @@ private:
     /// Fits the outing camera to the selected outing's points.
     void FitOuting(const AppModel &model);
 
-    /// Fits the comparison camera to the compared segment and its passages.
+    /// Fits the comparison camera to the compared segment and its runs.
     void FitComparison(const AppModel &model);
 
     /// Fits the overview camera to every track.

@@ -28,6 +28,7 @@ enum class IntentKind {
     SetSegmentParam,     ///< i: parameter index of the selected method, x: value
     OpenSegmentComparison,  ///< i: segment group index, j: segment id
     CloseSegmentComparison, ///< back from the comparison panel
+    SetComparisonWhole,  ///< i: 1 compare whole outings, 0 their passages along the segment
     ToggleFilter,        ///< i: filter index, j: 0/1
     SetFilterParam,      ///< i: filter index, j: parameter index, x: value
     ResetFilterParams,   ///< i: filter index
@@ -67,6 +68,7 @@ enum class IntentKind {
     SetStatsComputed,    ///< i: 0 Garmin, 1 computed
 
     // ComparisonViewController
+    SelectComparisonGroup,   ///< i: index into SegmentComparison::groups
     ToggleComparedRun,       ///< i: run index
     ShowAllComparedRuns,     ///< i: 1 all, 0 none
     SetComparisonXAxis,      ///< i: openrider::sdk::XAxis
