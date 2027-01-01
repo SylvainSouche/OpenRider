@@ -1,9 +1,15 @@
 // GarminDB input plugin: reads GarminDB's activity database and the Garmin
 // Connect summary JSON files next to the FIT files. Read-only: the database
 // is opened with mode=ro and nothing is ever written to the GarminDB tree.
+//
+// As a provider: GarminDB's own database is the copy of the provider's data
+// (GarminDB replicates it, so there is no sync() here), and the user's edits
+// go in the store the application names in the configuration.
 
 #include <openrider/input.h>
 #include <openrider/plugin.h>
+#include <openrider/provider/provider_abi.h>
+#include <openrider/provider/provider_store.h>
 
 #include <cJSON.h>
 #include <sqlite3.h>
@@ -19,6 +25,7 @@ namespace {
 struct Handle {
     std::string base_dir;      // e.g. ~/HealthData
     sqlite3 *db = nullptr;     // garmin_activities.db, read-only
+    openrider::provider::ProviderStore store;  // the user's edits
 };
 
 void SetErr(char *err, size_t errlen, const char *fmt, const char *arg)
@@ -137,14 +144,7 @@ void ApplySummaryJson(const Handle &h, or_outing &o)
 
 std::string ConfigBaseDir(const char *config)
 {
-    std::string dir;
-    if (config && *config) {
-        cJSON *root = cJSON_Parse(config);
-        const cJSON *v = cJSON_GetObjectItemCaseSensitive(root, "base_dir");
-        if (cJSON_IsString(v))
-            dir = v->valuestring;
-        cJSON_Delete(root);
-    }
+    std::string dir = openrider::provider::ConfigText(config, "base_dir");
     if (dir.empty()) {
         // GarminDB's own default: HealthData in the home directory
         // (Windows: the profile, HOME being usually unset there).
@@ -160,6 +160,7 @@ void *GdbOpen(const char *config, char *err, size_t errlen)
 {
     Handle *h = new Handle;
     h->base_dir = ConfigBaseDir(config);
+    h->store.SetPath(openrider::provider::ConfigText(config, "store"));
     const std::string uri = "file:" + h->base_dir + "/DBs/garmin_activities.db?mode=ro";
     if (sqlite3_open_v2(uri.c_str(), &h->db, SQLITE_OPEN_READONLY | SQLITE_OPEN_URI,
                         nullptr) != SQLITE_OK) {
@@ -282,7 +283,18 @@ int GdbPoints(void *handle, const char *outing_id, or_point_cb cb, void *user,
     return failed ? 1 : 0;
 }
 
-const or_input_vtable kVtable = {sizeof(or_input_vtable), GdbOpen, GdbClose, GdbList, GdbPoints};
+int GdbAttributes(void *handle, or_attribute_cb cb, void *user, char *err, size_t errlen)
+{
+    return openrider::provider::ListAttributes(static_cast<Handle *>(handle)->store, cb, user, err, errlen);
+}
+
+int GdbSetEdit(void *handle, const char *outing_id, const char *key, const char *value, char *err, size_t errlen)
+{
+    return openrider::provider::SetEdit(static_cast<Handle *>(handle)->store, outing_id, key, value, err, errlen);
+}
+
+const or_input_vtable kVtable = {sizeof(or_input_vtable), GdbOpen,       GdbClose,   GdbList,
+                                 GdbPoints,               GdbAttributes, GdbSetEdit, nullptr};
 
 const or_plugin_info kInfo = {OR_PLUGIN_API_VERSION, OR_PLUGIN_API_MINOR, OR_PLUGIN_INPUT, OR_PLUGIN_THREAD_SAFE, "garmindb",
                               "0.1", &kVtable};

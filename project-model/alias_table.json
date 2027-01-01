@@ -53,6 +53,12 @@
     "status": "accepted",
     "type": "ai"
   },
+  "ai-delta-apart-from-cache": {
+    "active": true,
+    "id": "0f87-6b36-8b6e-c077",
+    "status": "proposed",
+    "type": "ai"
+  },
   "ai-drop-fox": {
     "active": true,
     "id": "0f87-6acc-e68a-4dd0",
@@ -155,6 +161,24 @@
     "status": "accepted",
     "type": "ai"
   },
+  "ai-one-file-per-account": {
+    "active": true,
+    "id": "0f87-6b36-8ff7-1a40",
+    "status": "proposed",
+    "type": "ai"
+  },
+  "ai-one-file-per-provider": {
+    "active": true,
+    "id": "0f87-6b36-8b6e-f110",
+    "status": "proposed",
+    "type": "ai"
+  },
+  "ai-own-fit-decoder": {
+    "active": true,
+    "id": "0f87-6b36-886a-849f",
+    "status": "proposed",
+    "type": "ai"
+  },
   "ai-own-sqlite-store": {
     "active": true,
     "id": "0f87-6acc-e584-a2ec",
@@ -189,6 +213,12 @@
     "active": true,
     "id": "0f87-6acc-feee-4f97",
     "status": "accepted",
+    "type": "ai"
+  },
+  "ai-provider-app-writes-db": {
+    "active": false,
+    "id": "0f87-6b36-8869-54d3",
+    "status": "rejected",
     "type": "ai"
   },
   "ai-readonly-garmindb": {
@@ -249,6 +279,12 @@
     "active": false,
     "id": "0f87-6acd-2197-29a0",
     "status": "rejected",
+    "type": "ai"
+  },
+  "ai-suunto-via-suuntool": {
+    "active": true,
+    "id": "0f87-6b36-886a-0437",
+    "status": "proposed",
     "type": "ai"
   },
   "ai-testable-layering": {
@@ -332,6 +368,12 @@
   "any-layer-local-system": {
     "active": true,
     "id": "0f87-6adb-2a2d-a206",
+    "status": "confirmed",
+    "type": "req"
+  },
+  "app-delete-hides": {
+    "active": true,
+    "id": "0f87-6b36-8b6e-6f55",
     "status": "confirmed",
     "type": "req"
   },
@@ -526,6 +568,18 @@
     "id": "0f87-6acc-edca-1433",
     "status": "rejected",
     "type": "cand"
+  },
+  "cloud-delete-keeps": {
+    "active": true,
+    "id": "0f87-6b36-8b6e-6157",
+    "status": "confirmed",
+    "type": "req"
+  },
+  "combined-table-summary": {
+    "active": true,
+    "id": "0f87-6b36-8b6e-5ffc",
+    "status": "confirmed",
+    "type": "req"
   },
   "compare-segments": {
     "active": true,
@@ -1217,6 +1271,24 @@
     "status": "recorded",
     "type": "dec"
   },
+  "dec-provider-cache-proxy": {
+    "active": true,
+    "id": "0f87-6b36-8b6e-f1aa",
+    "status": "recorded",
+    "type": "dec"
+  },
+  "dec-provider-harness-garmindb-first": {
+    "active": true,
+    "id": "0f87-6b36-9000-de7b",
+    "status": "recorded",
+    "type": "dec"
+  },
+  "dec-provider-plugins": {
+    "active": true,
+    "id": "0f87-6b36-8869-f1f4",
+    "status": "recorded",
+    "type": "dec"
+  },
   "dec-purpose": {
     "active": true,
     "id": "0f87-6acc-e46d-16a7",
@@ -1523,6 +1595,12 @@
     "status": "confirmed",
     "type": "req"
   },
+  "edits-delta-in-provider-db": {
+    "active": true,
+    "id": "0f87-6b36-8b6e-18ee",
+    "status": "confirmed",
+    "type": "req"
+  },
   "edits-non-destructive": {
     "active": true,
     "id": "0f87-6acd-03a7-afa6",
@@ -1727,6 +1805,12 @@
     "status": "confirmed",
     "type": "req"
   },
+  "garmindb-as-provider": {
+    "active": true,
+    "id": "0f87-6b36-9000-f29d",
+    "status": "confirmed",
+    "type": "req"
+  },
   "garmindb-sole-input": {
     "active": true,
     "id": "0f87-6acc-e575-1f4c",
@@ -1892,6 +1976,12 @@
   "impl-abi2-versioning": {
     "active": true,
     "id": "0f87-6ace-72ef-5cb5",
+    "status": "asserted",
+    "type": "impl"
+  },
+  "impl-accounts": {
+    "active": true,
+    "id": "0f87-6b36-9001-135a",
     "status": "asserted",
     "type": "impl"
   },
@@ -2189,6 +2279,12 @@
     "status": "verified",
     "type": "impl"
   },
+  "impl-outing-index": {
+    "active": true,
+    "id": "0f87-6b36-9001-7de9",
+    "status": "asserted",
+    "type": "impl"
+  },
   "impl-outing-list": {
     "active": true,
     "id": "0f87-6acd-24ce-ac37",
@@ -2276,6 +2372,24 @@
   "impl-point-velocities": {
     "active": true,
     "id": "0f87-6acf-6ab9-9a82",
+    "status": "asserted",
+    "type": "impl"
+  },
+  "impl-provider-abi": {
+    "active": true,
+    "id": "0f87-6b36-9000-421d",
+    "status": "asserted",
+    "type": "impl"
+  },
+  "impl-provider-scan": {
+    "active": true,
+    "id": "0f87-6b36-9001-9e42",
+    "status": "asserted",
+    "type": "impl"
+  },
+  "impl-provider-store": {
+    "active": true,
+    "id": "0f87-6b36-9000-120e",
     "status": "asserted",
     "type": "impl"
   },
@@ -2600,6 +2714,12 @@
   "list-row-rich": {
     "active": true,
     "id": "0f87-6acd-5b17-c1a0",
+    "status": "confirmed",
+    "type": "req"
+  },
+  "local-outing-db": {
+    "active": true,
+    "id": "0f87-6b36-8869-40ce",
     "status": "confirmed",
     "type": "req"
   },
@@ -3359,6 +3479,12 @@
     "status": "confirmed",
     "type": "req"
   },
+  "plugin-replicates-serves": {
+    "active": true,
+    "id": "0f87-6b36-8b6e-d0cb",
+    "status": "confirmed",
+    "type": "req"
+  },
   "plugin-test-tool": {
     "active": true,
     "id": "1c06-6ad1-21fa-ae26",
@@ -3434,6 +3560,24 @@
   "prefetch-outing-extents": {
     "active": true,
     "id": "0f87-6acc-ebc2-a3f6",
+    "status": "confirmed",
+    "type": "req"
+  },
+  "provider-garmin-official": {
+    "active": true,
+    "id": "0f87-6b36-8869-add0",
+    "status": "confirmed",
+    "type": "req"
+  },
+  "provider-plugin-each": {
+    "active": true,
+    "id": "0f87-6b36-8869-9eca",
+    "status": "confirmed",
+    "type": "req"
+  },
+  "provider-suunto-unofficial": {
+    "active": true,
+    "id": "0f87-6b36-8869-18e7",
     "status": "confirmed",
     "type": "req"
   },
@@ -3617,6 +3761,12 @@
     "status": "recorded",
     "type": "obs"
   },
+  "q-garmindb-fate": {
+    "active": true,
+    "id": "0f87-6b36-886a-0257",
+    "status": "recorded",
+    "type": "obs"
+  },
   "q-gated-meaning": {
     "active": true,
     "id": "0f87-6acc-f500-ab8e",
@@ -3746,6 +3896,12 @@
   "q-non-fit-types": {
     "active": true,
     "id": "0f87-6acc-f1e3-d534",
+    "status": "recorded",
+    "type": "obs"
+  },
+  "q-own-store-vs-delta": {
+    "active": true,
+    "id": "0f87-6b36-8b6e-30be",
     "status": "recorded",
     "type": "obs"
   },

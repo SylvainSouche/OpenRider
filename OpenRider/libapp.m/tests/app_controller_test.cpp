@@ -17,6 +17,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <sstream>
 #include <thread>
 
@@ -457,8 +458,75 @@ ATF_TEST_CASE_BODY(files_imported_one_by_one)
     ATF_REQUIRE(saved.str().find("f:a.gpx") != std::string::npos);
 }
 
+// Edits kept by a source, as a provider plugin would: by outing id, and key.
+std::map<std::string, std::string> g_edits;
+int KeepEdit(void *, const char *id, const char *key, const char *value, char *, size_t)
+{
+    g_edits[std::string(id) + " " + key] = value;
+    return 0;
+}
+int GiveEdits(void *, or_attribute_cb cb, void *user, char *, size_t)
+{
+    for (const auto &[name, value] : g_edits) {
+        const size_t space = name.find(' ');
+        cb(user, name.substr(0, space).c_str(), name.substr(space + 1).c_str(), value.c_str());
+    }
+    return 0;
+}
+const or_input_vtable kProvider = {sizeof(or_input_vtable), nullptr, nullptr, FakeList, FakePoints, GiveEdits, KeepEdit, nullptr};
+
+// A source keeping edits: the types file is read once, for the types settled
+// before, and written no more.
+ATF_TEST_CASE_WITHOUT_HEAD(types_kept_by_the_provider);
+ATF_TEST_CASE_BODY(types_kept_by_the_provider)
+{
+    g_edits.clear();
+    const std::string file = testing::TempDir("types") + "/outing_types.json";
+    std::ofstream(file) << "{\"id1\":{\"sport\":\"hiking\",\"sub_sport\":\"generic\"}}";
+    const auto size = std::filesystem::file_size(file);
+    core::InputSet::Source source;
+    source.vtable = &kProvider;
+    source.name = "provider";
+    source.store = "kept in g_edits";
+    auto run = [&](app::AppModel &model, app::AppController &app) {
+        app.AddInput(source);
+        app.SetOutingTypesFile(file);
+        app.Start();
+        app::Intents out;
+        for (int i = 0; i < 500 && (model.outings.size() < 3 || model.scanning); ++i) {
+            app.Tick(out);
+            std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        }
+        ATF_REQUIRE_EQ(model.outings.size(), 3u);
+    };
+    {
+        app::AppModel model;
+        app::AppController app(model);
+        run(model, app);
+        ATF_REQUIRE_EQ(model.outings[1].type.Key(), "hiking/generic");
+        ATF_REQUIRE_EQ(g_edits["id1 type"], "hiking/generic");  // taken over
+        app::Intent set{app::IntentKind::SetOutingType};
+        set.i = 0;
+        set.text = "walking/generic";
+        app::Intents out;
+        app.Handle(set, out);
+        ATF_REQUIRE_EQ(g_edits["id0 type"], "walking/generic");
+        set.i = 1;  // the edit now wins over the file
+        set.text = "cycling/generic";
+        app.Handle(set, out);
+        ATF_REQUIRE(model.errors.empty());
+    }
+    app::AppModel model;
+    app::AppController app(model);
+    run(model, app);
+    ATF_REQUIRE_EQ(model.outings[0].type.Key(), "walking/generic");
+    ATF_REQUIRE_EQ(model.outings[1].type.Key(), "cycling/generic");
+    ATF_REQUIRE_EQ(std::filesystem::file_size(file), size);
+}
+
 ATF_INIT_TEST_CASES(tcs)
 {
+    ATF_ADD_TEST_CASE(tcs, types_kept_by_the_provider);
     ATF_ADD_TEST_CASE(tcs, segment_comparison);
     ATF_ADD_TEST_CASE(tcs, small_parameter_change_rebuilds);
     ATF_ADD_TEST_CASE(tcs, segments_follow_the_overview);

@@ -146,8 +146,36 @@ ATF_TEST_CASE_BODY(missing_database_reports_error)
     ATF_REQUIRE(err[0] != '\0');
 }
 
+// The user's edits go in the store the configuration names, and nowhere else.
+ATF_TEST_CASE_WITHOUT_HEAD(keeps_edits_in_its_store);
+ATF_TEST_CASE_BODY(keeps_edits_in_its_store)
+{
+    const std::string base = MakeFixture();
+    const std::string store = testing::TempDir("store") + "/providers/a.sqlite";
+    const std::string config = "{\"base_dir\":\"" + base + "\",\"store\":\"" + store + "\"}";
+    const or_input_vtable *vt = static_cast<const or_input_vtable *>(openrider_plugin()->vtable);
+    ATF_REQUIRE_EQ(vt->struct_size, sizeof(or_input_vtable));
+    ATF_REQUIRE(vt->sync == nullptr);  // nothing of its own to replicate
+    char err[256] = "";
+    void *h = vt->open(config.c_str(), err, sizeof err);
+    ATF_REQUIRE(h != nullptr);
+    ATF_REQUIRE_EQ(vt->set_edit(h, "1", OR_ATTRIBUTE_TYPE, "hiking/generic", err, sizeof err), 0);
+    vt->close(h);
+    h = vt->open(config.c_str(), err, sizeof err);
+    std::string got;
+    auto cb = [](void *user, const char *id, const char *key, const char *value) {
+        *static_cast<std::string *>(user) += std::string(id) + " " + key + "=" + value;
+        return 0;
+    };
+    ATF_REQUIRE_EQ(vt->list_attributes(h, cb, &got, err, sizeof err), 0);
+    vt->close(h);
+    ATF_REQUIRE_EQ(got, "1 type=hiking/generic");
+    ATF_REQUIRE(std::filesystem::exists(store));
+}
+
 ATF_INIT_TEST_CASES(tcs)
 {
+    ATF_ADD_TEST_CASE(tcs, keeps_edits_in_its_store);
     ATF_ADD_TEST_CASE(tcs, descriptor);
     ATF_ADD_TEST_CASE(tcs, lists_outings_with_json_overlay);
     ATF_ADD_TEST_CASE(tcs, loads_points_relative_time);

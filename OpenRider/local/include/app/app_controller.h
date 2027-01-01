@@ -44,7 +44,8 @@ public:
     /// Adds a further source type table (e.g. "gpx") to the catalog.
     void LoadTypeSource(const std::string &source, const std::string &source_json);
 
-    /// Where the types the user settles for outings are kept (read now).
+    /// Where the types the user settled were kept before the sources did
+    /// (read now), and still are for a source keeping no edits.
     void SetOutingTypesFile(const std::string &path);
 
     /// Adds an open input source (GarminDB, a GPX folder...); the first
@@ -58,6 +59,13 @@ public:
     ///        files are copied ("" if it takes no import)
     void AddInput(const or_input_vtable *input, void *handle, std::string name, std::string types,
                   bool confirm_types = false, std::string import_dir = "");
+
+    /// Adds an open input source, its account and store given too.
+    void AddInput(core::InputSet::Source source);
+
+    /// Keeps the combined table of every account's outings in `path` (in
+    /// memory if this is not called, or fails: a problem is reported).
+    void SetLibraryFile(const std::string &path);
 
     /// Adds a filter plugin, disabled, with its default parameters.
     void AddFilter(const or_filter_vtable *filter);

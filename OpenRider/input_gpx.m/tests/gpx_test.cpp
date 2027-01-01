@@ -268,8 +268,36 @@ ATF_TEST_CASE_BODY(published_tracks)
         std::fprintf(stderr, "%d tracks missing: run bmake fetch-test-data\n", missing);
 }
 
+// The user's edits go in the store the configuration names, and nowhere else.
+ATF_TEST_CASE_WITHOUT_HEAD(keeps_edits_in_its_store);
+ATF_TEST_CASE_BODY(keeps_edits_in_its_store)
+{
+    const std::string base = testing::TempDir("gpx");
+    const std::string store = testing::TempDir("store") + "/providers/a.sqlite";
+    const std::string config = "{\"dir\":\"" + base + "\",\"store\":\"" + store + "\"}";
+    const or_input_vtable *vt = static_cast<const or_input_vtable *>(openrider_plugin()->vtable);
+    ATF_REQUIRE_EQ(vt->struct_size, sizeof(or_input_vtable));
+    ATF_REQUIRE(vt->sync == nullptr);  // nothing of its own to replicate
+    char err[256] = "";
+    void *h = vt->open(config.c_str(), err, sizeof err);
+    ATF_REQUIRE(h != nullptr);
+    ATF_REQUIRE_EQ(vt->set_edit(h, "1", OR_ATTRIBUTE_TYPE, "hiking/generic", err, sizeof err), 0);
+    vt->close(h);
+    h = vt->open(config.c_str(), err, sizeof err);
+    std::string got;
+    auto cb = [](void *user, const char *id, const char *key, const char *value) {
+        *static_cast<std::string *>(user) += std::string(id) + " " + key + "=" + value;
+        return 0;
+    };
+    ATF_REQUIRE_EQ(vt->list_attributes(h, cb, &got, err, sizeof err), 0);
+    vt->close(h);
+    ATF_REQUIRE_EQ(got, "1 type=hiking/generic");
+    ATF_REQUIRE(std::filesystem::exists(store));
+}
+
 ATF_INIT_TEST_CASES(tcs)
 {
+    ATF_ADD_TEST_CASE(tcs, keeps_edits_in_its_store);
     ATF_ADD_TEST_CASE(tcs, published_tracks);
     ATF_ADD_TEST_CASE(tcs, route_without_times);
     ATF_ADD_TEST_CASE(tcs, missing_times_interpolated);

@@ -2,6 +2,8 @@
 
 #include "app/reports.h"
 
+#include "core/accounts.h"
+
 namespace app {
 
 AppController::AppController(AppModel &model)
@@ -31,9 +33,29 @@ void AppController::LoadTypes(const std::string &labels_json, const std::string 
 void AppController::AddInput(const or_input_vtable *input, void *handle, std::string name, std::string types,
                              bool confirm_types, std::string import_dir)
 {
-    model_.input_name += (model_.input_name.empty() ? "" : " + ") + name;
-    model_.can_import = model_.can_import || !import_dir.empty();
-    input_.Add({input, handle, std::move(name), std::move(types), confirm_types, std::move(import_dir)});
+    core::InputSet::Source source;
+    source.vtable = input;
+    source.handle = handle;
+    source.name = std::move(name);
+    source.types = std::move(types);
+    source.confirm_types = confirm_types;
+    source.import_dir = std::move(import_dir);
+    AddInput(std::move(source));
+}
+
+void AppController::AddInput(core::InputSet::Source source)
+{
+    model_.input_name += (model_.input_name.empty() ? "" : " + ") + source.name;
+    if (source.account != core::Account{}.name)
+        model_.input_name += " (" + source.account + ")";
+    model_.can_import = model_.can_import || !source.import_dir.empty();
+    input_.Add(std::move(source));
+}
+
+void AppController::SetLibraryFile(const std::string &path)
+{
+    if (const openrider::sdk::Status opened = input_.Index().Open(path); !opened.Ok())
+        ReportError(model_, "Library: " + opened.error);
 }
 
 void AppController::LoadTypeSource(const std::string &source, const std::string &source_json)

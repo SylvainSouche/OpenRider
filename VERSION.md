@@ -32,6 +32,7 @@ tags made then. Dates are UTC, from GitHub's record of when each landing reached
 
 | Version | Date | Commit | Landing | What changed |
 |---|---|---|---|---|
+| 0.7.0 | 2026-12-31 | (at merge) | PR #15 | Input plugins as providers (plugin ABI 2.2): sync, the user's edits kept in the plugin's own database, one per account; combined table of every account's outings (`library.sqlite`); several accounts and people (`accounts.json`); GarminDB and GPX as the first providers, showing the same outings as before |
 | 0.6.1 | 2027-01-01 | (at merge) | PR #16 | Logarithmic vertical scale, by a check box, on graphs of speed and vertical speed |
 | 0.6.0 | 2026-11-28 | (at merge) | PR #14 | Segment comparison: whole outings, not only their passages; groups of the outings sharing the same segments |
 
@@ -81,6 +82,7 @@ The version of the C interface plugins are built against
 
 | Plugin ABI | OpenRider |
 |---|---|
+| 2.2 | 0.7.0 |
 | 2.1 | 0.4.0 |
 | 2.0 | 0.2.3 |
 | 1 | 0.1.0 |

@@ -142,8 +142,9 @@ ATF_TEST_CASE_BODY(background_scan_resolves_types)
     or_input_vtable vt{sizeof(or_input_vtable), nullptr, nullptr, FakeList, nullptr};
     core::InputSet inputs;
     inputs.Add({&vt, nullptr, "fake", "garmin_connect", false});
+    core::OutingIndex index;
     core::Library lib;
-    lib.StartScan(&inputs, &cat);
+    lib.StartScan(&inputs, &cat, &index);
     WaitDone(lib);
     std::vector<core::Outing> got;
     ATF_REQUIRE_EQ(lib.Take(got), "");
@@ -160,8 +161,9 @@ ATF_TEST_CASE_BODY(background_scan_reports_error)
     or_input_vtable vt{sizeof(or_input_vtable), nullptr, nullptr, FakeFail, nullptr};
     core::InputSet inputs;
     inputs.Add({&vt, nullptr, "fake", "garmin_connect", false});
+    core::OutingIndex index;
     core::Library lib;
-    lib.StartScan(&inputs, &cat);
+    lib.StartScan(&inputs, &cat, &index);
     WaitDone(lib);
     std::vector<core::Outing> got;
     ATF_REQUIRE_EQ(lib.Take(got), "fake: database is locked");
@@ -180,8 +182,9 @@ ATF_TEST_CASE_BODY(scan_of_several_sources)
     core::InputSet inputs;
     inputs.Add({&garmin, nullptr, "garmindb", "garmin_connect", false});
     inputs.Add({&gpx, nullptr, "gpx", "gpx", true});
+    core::OutingIndex index;
     core::Library lib;
-    lib.StartScan(&inputs, &cat);
+    lib.StartScan(&inputs, &cat, &index);
     WaitDone(lib);
     std::vector<core::Outing> got;
     ATF_REQUIRE_EQ(lib.Take(got), "");
