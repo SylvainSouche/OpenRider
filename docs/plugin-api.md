@@ -192,6 +192,20 @@ to do:
   state and its tables (upgraded step by step), and `provider_abi.h`
   implements `set_edit` and `list_attributes`.
 
+`garmin` is the first complete one: the user's activities from Garmin Connect,
+through Garmin's official Personal API, read-only. Each sync lists them all
+(a renamed or retyped activity is updated), asks Garmin about those no longer
+listed, and downloads the original FIT files it lacks, the latest first. Its
+configuration:
+
+| Member | Holds |
+|---|---|
+| `key_file` | file holding the user's API key; by default `~/.config/garmin/connect-personal-api-key`. Read at each sync, never copied; the token it is exchanged for stays in memory |
+| `recent` | `"5"`: only the 5 latest activities |
+
+An activity is listed once its file is here (or Garmin has none), so a long
+first sync shows only outings that can be opened.
+
 `garmindb` and `gpx` keep edits and have no `sync`: GarminDB's own database,
 or the folder, is already the copy, and is never written. A complete provider
 with a (fake) cloud is in `libcore.m/tests/fake_provider.h`.
@@ -206,8 +220,21 @@ the second an id of its own. `outing_types.json`, where types were kept
 before 2.2, is still read, and written only for a plugin that cannot keep
 edits.
 
-By default there is one account per plugin. `accounts.json` in the user
-folder lists others:
+The application syncs every account when it starts, one after the other in
+the background, and again on *File > Synchronize now*. The local copies are
+shown meanwhile, and read again when an account's sync ends (every 30 s during
+a long one). A sync that fails at launch is only told in the status bar and
+the accounts window; the next account still gets its turn. The progress
+callback is how a sync is stopped: call it often, during waits too, since
+quitting the application waits for the sync to return. A plugin that is not
+thread-safe serves nothing else while it syncs.
+
+The accounts are those of `accounts.json` in the user folder, edited in the
+application (*File > Accounts...*, the previous list kept as
+`accounts.json.bak`). Their order counts: an outing found in several accounts
+of a person is shown from the first, and a type the user settled on another
+one's copy follows. Without the file there is one account for each plugin,
+except `garmin`, which needs a key:
 
 ```json
 [{"provider": "garmindb", "account": "alice", "person": "Alice",

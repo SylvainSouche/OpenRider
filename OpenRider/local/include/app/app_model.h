@@ -3,6 +3,8 @@
 /// is shown.
 #pragma once
 
+#include "core/account_sync.h"
+#include "core/accounts.h"
 #include "core/library.h"
 #include "core/network_builder.h"
 #include "core/outing_selection.h"
@@ -76,11 +78,31 @@ struct SegmentComparison {
     std::vector<ComparedRun> runs;   ///< newest outing first
 };
 
+/// One of the user's accounts, and where it is.
+struct AccountState {
+    core::Account account;   ///< the account
+    std::string error;       ///< why it could not be opened, "" if it is open
+    int source = -1;         ///< its index in the InputSet, -1 = not open
+    bool can_sync = false;   ///< it copies a provider's data: syncing does something
+    core::SyncState sync;    ///< its running or last sync
+};
+
+/// What to call `account`: its provider, and its name unless it is the
+/// default one.
+std::string AccountLabel(const core::Account &account);
+
 /// The application model. Only AppController changes it; view controllers
 /// and views read it.
 struct AppModel {
     core::TypeCatalog types;  ///< activity type labels and correspondence tables
     std::string lang = "en";  ///< display language, "en" or "fr"
+
+    /// @name Accounts outings come from
+    /// @{
+    std::vector<std::string> providers;  ///< input plugins an account can be opened with
+    std::vector<AccountState> accounts;  ///< the user's, in order: the earlier wins for an outing two have
+    bool syncing = false;                ///< a sync is running
+    /// @}
 
     /// @name Outings, read in the background through the input plugin
     /// @{

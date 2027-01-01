@@ -30,12 +30,18 @@ size_t InputSet::Add(Source source)
     return sources_.size() - 1;
 }
 
+void InputSet::BeginScan()
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    ++scan_;
+}
+
 std::string InputSet::Assign(const std::string &native_id, size_t source)
 {
     std::lock_guard<std::mutex> lock(mutex_);
     std::string id = native_id;
     const auto taken = owner_.find(id);
-    if (taken != owner_.end() && taken->second.source != source) {
+    if (taken != owner_.end() && taken->second.source != source && taken->second.scan == scan_) {
         // Another source's outing has this id: one of our own, short enough
         // for or_outing::id whatever the native one.
         uint64_t hash = 1469598103934665603ull;  // FNV-1a
@@ -47,7 +53,7 @@ std::string InputSet::Assign(const std::string &native_id, size_t source)
         std::snprintf(own, sizeof own, "%zu:%016llx", source, static_cast<unsigned long long>(hash));
         id = own;
     }
-    owner_[id] = {source, native_id};
+    owner_[id] = {source, native_id, scan_};
     return id;
 }
 
@@ -157,6 +163,14 @@ void InputSet::CloseAll()
             CallPlugin(source.vtable, [&] { source.vtable->close(source.handle); });
         source.handle = nullptr;
     }
+}
+
+void InputSet::Clear()
+{
+    CloseAll();
+    sources_.clear();
+    std::lock_guard<std::mutex> lock(mutex_);
+    owner_.clear();
 }
 
 } // namespace core

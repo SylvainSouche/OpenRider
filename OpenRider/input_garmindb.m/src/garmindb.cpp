@@ -8,10 +8,10 @@
 
 #include <openrider/input.h>
 #include <openrider/plugin.h>
+#include <openrider/provider/garmin_summary.h>
 #include <openrider/provider/provider_abi.h>
 #include <openrider/provider/provider_store.h>
 
-#include <cJSON.h>
 #include <sqlite3.h>
 
 #include <cmath>
@@ -79,12 +79,6 @@ double ParseTimestamp(const char *s)
     return days * 86400.0 + h * 3600.0 + mi * 60.0 + sec;
 }
 
-double JsonNumber(const cJSON *obj, const char *key)
-{
-    const cJSON *v = cJSON_GetObjectItemCaseSensitive(obj, key);
-    return cJSON_IsNumber(v) ? v->valuedouble : NAN;
-}
-
 std::string ReadFile(const std::string &path)
 {
     std::string out;
@@ -107,39 +101,7 @@ void ApplySummaryJson(const Handle &h, or_outing &o)
     const std::string text = ReadFile(path);
     if (text.empty())
         return;
-    cJSON *root = cJSON_Parse(text.c_str());
-    if (!root)
-        return;
-    const cJSON *type = cJSON_GetObjectItemCaseSensitive(root, "activityType");
-    const cJSON *key = cJSON_GetObjectItemCaseSensitive(type, "typeKey");
-    if (cJSON_IsString(key))
-        CopyStr(o.source_type, sizeof o.source_type, key->valuestring);
-    const cJSON *name = cJSON_GetObjectItemCaseSensitive(root, "activityName");
-    if (cJSON_IsString(name) && name->valuestring[0])
-        CopyStr(o.name, sizeof o.name, name->valuestring);
-
-    struct { const char *key; double *dst; } nums[] = {
-        {"duration", &o.duration_s},      {"movingDuration", &o.moving_s},
-        {"distance", &o.distance_m},      {"elevationGain", &o.ascent_m},
-        {"elevationLoss", &o.descent_m},  {"averageSpeed", &o.avg_speed_ms},
-        {"maxSpeed", &o.max_speed_ms},    {"minElevation", &o.min_alt_m},
-        {"maxElevation", &o.max_alt_m},   {"averageTemperature", &o.avg_temp_c},
-        {"minTemperature", &o.min_temp_c}, {"maxTemperature", &o.max_temp_c},
-        {"calories", &o.calories},        {"aerobicTrainingEffect", &o.aerobic_te},
-        {"anaerobicTrainingEffect", &o.anaerobic_te},
-    };
-    for (auto &n : nums) {
-        const double v = JsonNumber(root, n.key);
-        if (!std::isnan(v))
-            *n.dst = v;
-    }
-    const double ahr = JsonNumber(root, "averageHR");
-    const double mhr = JsonNumber(root, "maxHR");
-    if (!std::isnan(ahr))
-        o.avg_hr = static_cast<int32_t>(std::lround(ahr));
-    if (!std::isnan(mhr))
-        o.max_hr = static_cast<int32_t>(std::lround(mhr));
-    cJSON_Delete(root);
+    openrider::provider::ApplyGarminSummary(text, o);
 }
 
 std::string ConfigBaseDir(const char *config)

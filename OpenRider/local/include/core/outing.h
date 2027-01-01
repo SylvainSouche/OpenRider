@@ -8,6 +8,7 @@
 
 #include <cmath>
 #include <cstddef>
+#include <cstring>
 #include <string>
 
 namespace core {
@@ -21,6 +22,13 @@ struct Outing {
     bool type_edited = false;   ///< its type is an edit kept by its source
     bool hidden = false;        ///< the user deleted it: kept, not shown
     std::string removed = {};   ///< when it was found gone from its provider, "" if it is there
+
+    /// The same outing in every respect.
+    bool SameAs(const Outing &other) const
+    {
+        return std::memcmp(&raw, &other.raw, sizeof raw) == 0 && type == other.type && source == other.source &&
+               confirmed == other.confirmed && type_edited == other.type_edited;
+    }
 
     /// Whether the source recorded times: a GPX route has none (its
     /// duration is NaN), so nothing is measured against the clock.

@@ -59,9 +59,15 @@ and how reprojection works: [docs/maps.md](docs/maps.md).
    database `DBs/garmin_activities.db` and the FIT files beside it. Run
    GarminDB once (`garmindb_cli.py --all --download --import --analyze`) so
    that the database exists. Kept elsewhere, name the folder in `garmindb.json` in the
-   user folder (below): `{"base_dir": "/path/to/HealthData"}`. Several
-   accounts, or people, are listed in `accounts.json`
-   ([docs/plugin-api.md](docs/plugin-api.md), 5.3).
+   user folder (below): `{"base_dir": "/path/to/HealthData"}`, or in
+   File > Accounts.
+   **Or straight from Garmin Connect**, without GarminDB: make a Personal API
+   key in Garmin Connect's settings, save it in a file only you can read,
+   then File > Accounts, add Garmin Connect and choose that file. The first
+   sync downloads every activity; OpenRider keeps the path of the file, never
+   the key.
+   Accounts, of several people too, are synced each time OpenRider starts,
+   and with File > Synchronize now ([docs/plugin-api.md](docs/plugin-api.md), 5.3).
 2. **Build and run** (above). The library fills the list on the left as it
    is read; select an outing to see it on the map with its graphs and
    statistics.

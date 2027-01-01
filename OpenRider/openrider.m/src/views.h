@@ -55,6 +55,13 @@ inline constexpr const char *kNoTimesWarning =
     "Distance, elevation and the map are shown; duration, speeds, the time axis and segments are not. "
     "Its date comes from the file (metadata, name, else modification date).";
 
+/// The accounts window: the user's accounts in order, each with its settings
+/// and where its sync is; accounts added, removed, moved.
+void DrawAccountsWindow(const app::AppModel &model, const app::MainViewModel &view_model, app::Intents &out);
+
+/// Where the sync of an account is, in a few words; "" if it has none.
+std::string SyncText(const app::AccountState &state);
+
 /// The intents graph controls push: they belong to the panel showing them.
 struct GraphIntents {
     app::IntentKind set_xaxis;  ///< i: openrider::sdk::XAxis

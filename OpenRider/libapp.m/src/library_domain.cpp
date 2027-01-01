@@ -1,5 +1,6 @@
 #include "app/library_domain.h"
 
+#include "app/library_refresh.h"
 #include "app/reports.h"
 
 #include "core/file_import.h"
@@ -9,6 +10,7 @@
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
+#include <map>
 
 namespace app {
 
@@ -19,6 +21,28 @@ void LibraryDomain::Start()
     library_.StartScan(&input_.Set(), &model_.types, &input_.Index());
     model_.scanning = true;
     core::LogLine("scanning %s", model_.input_name.c_str());
+}
+
+void LibraryDomain::Reset()
+{
+    model_.outings.clear();
+    ++model_.outings_version;
+    model_.tracks.clear();
+    model_.segment_groups.clear();
+    model_.comparison.open = false;
+    model_.comparison.runs.clear();
+    ++model_.comparison.runs_version;
+    model_.selected = -1;
+    model_.points_id.clear();
+    model_.importing = -1;
+    model_.import_queue.clear();
+    model_.status.clear();
+    std::vector<core::Outing> dropped;
+    library_.Take(dropped);
+    fresh_.clear();
+    hidden_ids_.clear();
+    refreshing_ = refresh_wanted_ = scan_reported_ = false;
+    scan_error_.clear();
 }
 
 void LibraryDomain::SetTypesFile(const std::string &path)
@@ -32,7 +56,8 @@ bool LibraryDomain::Handles(IntentKind kind) const
 {
     return kind == IntentKind::ReloadOverview || kind == IntentKind::SetOutingType ||
            kind == IntentKind::ConfirmOutingTypes || kind == IntentKind::ImportFiles ||
-           kind == IntentKind::ImportAccept || kind == IntentKind::ImportCancel;
+           kind == IntentKind::ImportAccept || kind == IntentKind::ImportCancel ||
+           kind == IntentKind::RescanLibrary;
 }
 
 void LibraryDomain::Handle(const Intent &intent, Intents &)
@@ -40,7 +65,10 @@ void LibraryDomain::Handle(const Intent &intent, Intents &)
     switch (intent.kind) {
     case IntentKind::ReloadOverview:
         if (scan_reported_)
-            LoadOverview();
+            LoadOverview(true);
+        break;
+    case IntentKind::RescanLibrary:
+        refresh_wanted_ = true;
         break;
     case IntentKind::SetOutingType:
         if (intent.i >= 0 && intent.i < static_cast<int>(model_.outings.size()) && !intent.text.empty()) {
@@ -107,6 +135,7 @@ void LibraryDomain::Handle(const Intent &intent, Intents &)
 
 void LibraryDomain::RememberType(core::Outing &outing)
 {
+    edited_ = true;
     const core::InputSet &inputs = input_.Set();
     if (inputs.CanEdit(outing.source)) {
         openrider::sdk::Status kept = inputs.SetEdit(outing.raw.id, OR_ATTRIBUTE_TYPE, outing.type.Key().c_str());
@@ -126,6 +155,8 @@ void LibraryDomain::RememberType(core::Outing &outing)
 
 void LibraryDomain::NextImport()
 {
+    if (refreshing_)
+        return;  // once it has ended
     core::InputSet &inputs = input_.Set();
     size_t target = inputs.Sources().size();
     for (size_t s = 0; s < inputs.Sources().size() && target == inputs.Sources().size(); ++s)
@@ -182,41 +213,113 @@ void LibraryDomain::NextImport()
     }
     if (model_.importing < 0 && model_.import_queue.empty() && imported_) {
         imported_ = false;
-        LoadOverview();
+        LoadOverview(false);
     }
 }
 
-void LibraryDomain::LoadOverview()
+void LibraryDomain::LoadOverview(bool all)
 {
-    model_.tracks.clear();
+    overview_.Stop();
+    overview_.Take(model_.tracks);
+    if (all)
+        model_.tracks.clear();
     tracks_reported_ = false;
+    std::set<std::string> known, loaded;
+    for (const core::Outing &outing : model_.outings)
+        known.insert(outing.raw.id);
+    auto &tracks = model_.tracks;
+    tracks.erase(std::remove_if(tracks.begin(), tracks.end(), [&](const auto &track) { return !known.count(track.id); }),
+                 tracks.end());
+    for (const auto &track : tracks)
+        loaded.insert(track.id);
     std::vector<std::string> ids;
     for (const core::Outing &outing : model_.outings)
-        ids.push_back(outing.raw.id);
+        if (!loaded.count(outing.raw.id))
+            ids.push_back(outing.raw.id);
     overview_.Start(&input_.Set(), ids, model_.EnabledFilters());
+}
+
+void LibraryDomain::SettleTypes(std::vector<core::Outing> &outings)
+{
+    std::map<std::string, const core::Outing *> edited;  // duplicates left out, by the outing shown
+    const std::vector<core::DuplicateOuting> duplicates = library_.Duplicates();
+    for (const core::DuplicateOuting &duplicate : duplicates)
+        if (duplicate.outing.type_edited)
+            edited.emplace(duplicate.kept, &duplicate.outing);
+    for (core::Outing &outing : outings) {
+        if (outing.type_edited)
+            continue;
+        const auto found = edited.find(outing.raw.id);
+        if (found != edited.end())
+            outing.type = found->second->type;
+        else if (!types_.Find(outing.raw.id, outing.type))
+            continue;
+        outing.confirmed = true;
+        if (input_.Set().CanEdit(outing.source))
+            RememberType(outing);
+    }
+}
+
+void LibraryDomain::ScanEnded(const std::string &error)
+{
+    if (!error.empty() && error != scan_error_)
+        ReportError(model_, "Scanning " + model_.input_name + " failed: " + error);
+    scan_error_ = error;
+    hidden_ids_.clear();
+    for (const core::DuplicateOuting &duplicate : library_.Duplicates())
+        hidden_ids_.insert(duplicate.outing.raw.id);
+}
+
+// @impl 0f87-6b36-abc0-f55b
+void LibraryDomain::TickRefresh()
+{
+    if (refreshing_) {
+        const bool ended = !library_.Scanning();  // before Take(): nothing comes after
+        const std::string error = library_.Take(fresh_);
+        if (!ended)
+            return;
+        refreshing_ = false;
+        if (edited_) {
+            refresh_wanted_ = true;
+        } else {
+            ScanEnded(error);
+            SettleTypes(fresh_);
+            if (ReplaceOutings(model_, std::move(fresh_))) {
+                model_.status = std::to_string(model_.outings.size()) + " outings from " + model_.input_name;
+                core::LogLine("read again: %s", model_.status.c_str());
+                LoadOverview(false);
+            }
+        }
+        fresh_.clear();
+        NextImport();
+    }
+    if (refresh_wanted_ && model_.importing < 0 && model_.import_queue.empty()) {
+        refresh_wanted_ = edited_ = false;
+        refreshing_ = true;
+        library_.StartScan(&input_.Set(), &model_.types, &input_.Index());
+    }
 }
 
 // @impl 0f87-6acd-ce40-0dd9
 void LibraryDomain::Tick(Intents &)
 {
-    const size_t known = model_.outings.size();
-    const std::string scan_error = library_.Take(model_.outings);
-    if (model_.outings.size() != known) {
-        // The types the user settled override the sources'. Those the file
-        // still holds alone go to the sources that keep edits.
-        for (size_t i = known; i < model_.outings.size(); ++i) {
-            core::Outing &outing = model_.outings[i];
-            if (!outing.type_edited && types_.Find(outing.raw.id, outing.type)) {
-                outing.confirmed = true;
-                if (input_.Set().CanEdit(outing.source))
-                    RememberType(outing);
-            }
+    if (!scan_reported_) {
+        const size_t known = model_.outings.size();
+        const bool scanning = library_.Scanning();  // before Take(): nothing comes after
+        const std::string error = library_.Take(model_.outings);
+        if (model_.outings.size() != known)
+            ++model_.outings_version;
+        model_.scanning = scanning;
+        model_.scanned = library_.Scanned();
+        model_.scan_total = library_.Total();
+        if (!scanning && input_.Ready()) {
+            ScanEnded(error);
+            SettleTypes(model_.outings);
+            ++model_.outings_version;
         }
-        ++model_.outings_version;
+    } else {
+        TickRefresh();
     }
-    model_.scanning = library_.Scanning();
-    model_.scanned = library_.Scanned();
-    model_.scan_total = library_.Total();
     char status[160];
     if (model_.scanning) {
         std::snprintf(status, sizeof status, "Scanning %s... %zu / %zu", model_.input_name.c_str(), model_.scanned,
@@ -226,18 +329,14 @@ void LibraryDomain::Tick(Intents &)
     }
     if (input_.Ready() && !scan_reported_) {
         scan_reported_ = true;
-        if (!scan_error.empty())
-            ReportError(model_, "Scanning " + model_.input_name + " failed: " + scan_error);
         std::snprintf(status, sizeof status, "%zu outings from %s", model_.outings.size(), model_.input_name.c_str());
-        for (const std::string &id : library_.HiddenIds())
-            hidden_ids_.insert(id);
         if (library_.Hidden() > 0)
             std::snprintf(status + std::strlen(status), sizeof status - std::strlen(status),
                           " (%zu duplicates hidden)", library_.Hidden());
         model_.status = status;
         core::LogLine("%s", status);
         // Then every track, for the overview map.
-        LoadOverview();
+        LoadOverview(true);
     }
     overview_.Take(model_.tracks);
     model_.tracks_loading = overview_.Loading();
@@ -247,7 +346,7 @@ void LibraryDomain::Tick(Intents &)
         std::snprintf(status, sizeof status, "Loading tracks for the overview... %zu / %zu", model_.tracks_done,
                       model_.tracks_total);
         model_.status = status;
-    } else if (scan_reported_ && !tracks_reported_ && model_.tracks_total > 0) {
+    } else if (scan_reported_ && !tracks_reported_) {
         tracks_reported_ = true;
         std::snprintf(status, sizeof status, "%zu outings, %zu tracks", model_.outings.size(), model_.tracks.size());
         model_.status = status;
